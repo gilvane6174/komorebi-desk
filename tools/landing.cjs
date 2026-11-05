@@ -36,6 +36,14 @@ function links(text) { return esc(text).replace(/https:\/\/[^\s<]+/g, u => '<a h
 module.exports = function (out, sizes, opts) {
   opts = opts || {};
   const version = opts.version || '';
+  // SNSで共有したときの画像（docs/ogp.png）。公開URLが分かるときだけ紹介タグを入れる（SNSは絶対URLしか読まない）
+  const siteUrl = process.env.GITHUB_REPOSITORY && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(process.env.GITHUB_REPOSITORY) ? 'https://' + process.env.GITHUB_REPOSITORY.split('/')[0].toLowerCase() + '.github.io/' + process.env.GITHUB_REPOSITORY.split('/')[1] + '/' : '';
+  const ogpSrc = path.join(root, 'docs/ogp.png'), hasOgp = fs.existsSync(ogpSrc);
+  if (hasOgp) fs.copyFileSync(ogpSrc, path.join(out, 'ogp.png'));
+  const ogTitle = 'こもれびデスク｜仕事も、お店も、くらしも。自分のペースで記録できる机';
+  const ogDesc = '登録なし・広告なし・通信なし。記録はあなたのパソコンの中だけに。体調・仕事・お金・福祉・お店の記録を1つのHTMLで。';
+  const ogTags = siteUrl ? '<meta property="og:type" content="website"><meta property="og:site_name" content="こもれびデスク"><meta property="og:title" content="' + esc(ogTitle) + '"><meta property="og:description" content="' + esc(ogDesc) + '"><meta property="og:url" content="' + esc(siteUrl) + '"><meta property="og:locale" content="ja_JP">' +
+    (hasOgp ? '<meta property="og:image" content="' + esc(siteUrl) + 'ogp.png"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="こもれびデスク｜自分のペースで記録できる、ひとつの机"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="' + esc(ogTitle) + '"><meta name="twitter:description" content="' + esc(ogDesc) + '"><meta name="twitter:image" content="' + esc(siteUrl) + 'ogp.png">' : '<meta name="twitter:card" content="summary">') : '';
   const repo = process.env.GITHUB_REPOSITORY && /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(process.env.GITHUB_REPOSITORY) ? 'https://github.com/' + process.env.GITHUB_REPOSITORY : '';
   // 画面例の画像
   const shotsSrc = path.join(root, 'docs/screens'), shots = fs.existsSync(shotsSrc) ? fs.readdirSync(shotsSrc).filter(f => /\.(png|jpe?g|gif|webp)$/i.test(f)) : [];
@@ -63,7 +71,7 @@ module.exports = function (out, sizes, opts) {
   }).join('') + '</div></details>').join('');
   const csp = "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
   const html = `<!doctype html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="${csp}">
-<title>こもれびデスク｜仕事も、お店も、くらしも。自分のペースで記録できる机</title><meta name="description" content="登録なし・広告なし・通信なし。記録はあなたのパソコンの中だけに。体調・仕事・お金・福祉・お店の記録を1つのHTMLで。">
+<title>こもれびデスク｜仕事も、お店も、くらしも。自分のペースで記録できる机</title><meta name="description" content="登録なし・広告なし・通信なし。記録はあなたのパソコンの中だけに。体調・仕事・お金・福祉・お店の記録を1つのHTMLで。">${ogTags}
 <style>
 :root{--bg:#fbf8f1;--paper:#fff;--ink:#22392f;--muted:#5f7066;--line:#e5ddcf;--accent:#2f6b52;--soft:#eef5ef;--sun:#f6e7b8;--rose:#f3dfe1}
 *{box-sizing:border-box}body{margin:0;font-family:'Yu Gothic UI','Hiragino Sans','Meiryo',sans-serif;line-height:1.75;color:var(--ink);background:var(--bg)}a{color:var(--accent)}img{max-width:100%;height:auto}
