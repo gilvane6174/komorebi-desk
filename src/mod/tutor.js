@@ -1,5 +1,5 @@
 /*
- * こもれびデスク — 教室・レッスン（小規模教室・個人講師）v2.8
+ * こもれびデスク — 教室・レッスン（小規模教室・個人講師）
  * 受講者台帳・授業と出欠・振替の残り回数・月謝の未納一覧と年間台帳・教材準備・保護者への連絡文（コピーして自分で送る）・週/月の予定表。
  * 受講者はIDで記録する。自動請求・決済・自動送信はしない。外部通信なし。サンプルはすべて架空。
  */
@@ -18,7 +18,11 @@
     var used = St.rows('lessonSessions').filter(function (r) { return r.student === student && A().inMonth(r.date, m) && (r.status === '振替済' || r.status === '振替待ち'); }).length;
     return { allow: allow, used: used, left: Math.max(0, allow - used) };
   }
-  function unpaid() { return St.rows('lessonFees').filter(function (r) { return num(r.amount) > num(r.paid) && !r.done; }).sort(function (a, b) { return String(a.month).localeCompare(String(b.month)); }); }
+  // 期限（なければ、その月の末日）を過ぎた分だけを「未納」とし、これから入金の分と分ける
+  function dueOf(r) { return r.due || (/^\d{4}-\d{2}$/.test(r.month || '') ? r.month + '-' + C.pad(C.daysInMonth(r.month)) : ''); }
+  function isLate(r) { var d = dueOf(r); return !d || d < C.today(); }
+  function open() { return St.rows('lessonFees').filter(function (r) { return num(r.amount) > num(r.paid) && !r.done; }); }
+  function unpaid() { return open().filter(isLate).sort(function (a, b) { return String(a.month).localeCompare(String(b.month)); }); }
   function copy(kind, vals) { vals['教室名'] = ts().school || ''; U.copyText(U.fillTemplate(ts()['tpl_' + kind] || TPL[kind], vals), '連絡文をコピーしました。メールやLINEに自分で貼って送ってください'); }
   function calItems(from, to) {
     return St.rows('lessonSessions').filter(function (r) { return r.date >= from && r.date <= to && r.status !== '取消'; }).map(function (r) {
@@ -33,10 +37,10 @@
   function yearLedger(student, y) {
     var months = []; for (var i = 1; i <= 12; i++) months.push(y + '-' + C.pad(i));
     var rows = St.rows('lessonFees').filter(function (r) { return r.student === student; });
-    return U.miniTable(['月', '請求', '入金', '未納'], months.map(function (m) { var l = rows.filter(function (r) { return r.month === m; }), a = A().sum(l, function (r) { return r.amount; }), p = A().sum(l, function (r) { return r.paid; }); return [Number(m.slice(5)) + '月', a ? yen(a) : '—', p ? yen(p) : '—', a > p ? U.badge(yen(a - p), 'warn') : '—']; }), [1, 2, 3]);
+    return U.miniTable(['月', '請求', '入金', '未納'], months.map(function (m) { var l = rows.filter(function (r) { return r.month === m; }), a = A().sum(l, function (r) { return r.amount; }), p = A().sum(l, function (r) { return r.paid; }); return [Number(m.slice(5)) + '月', a ? yen(a) : '—', p ? yen(p) : '—', a > p ? (l.some(function (r) { return num(r.amount) > num(r.paid) && isLate(r); }) ? U.badge(yen(a - p), 'warn') : yen(a - p) + '（期限前）') : '—']; }), [1, 2, 3]);
   }
   R.register({
-    id: 'tutor', title: '教室・レッスン', icon: '教', order: 18,
+    id: 'tutor', title: '教室・レッスン', order: 18,
     lead: '小規模教室・個人講師向け。授業予定、出欠、振替、月謝の確認を一か所に。受講者はIDで記録します。',
     defaults: { makeupPerMonth: 2, school: '', tpl_makeup: '', tpl_fee: '', tpl_absent: '' },
     cards: function (m) {
@@ -45,10 +49,10 @@
       return [
         U.card('予定表', { wide: true, cls: 'cal-card', desc: '週ごとの授業。空いている時間を押すと授業を追加できます。' }, root.Cal.view({ id: 'tutor', defaultMode: 'week', modes: ['day', 'week', 'month'], from: 9, to: 22, step: 30, items: calItems,
           onAdd: function (d, time) { var a = root.Cal.mins(time || '16:00'); var r = St.addRow('lessonSessions', { date: d, start: time || '16:00', end: a === null ? '' : root.Cal.hm(a + 60), status: '予定' }); U.openForm('lessonSessions', r, { rowActions: sesActions, isNew: true }); } })),
-        U.card('月謝の未納', { cls: 'accent', desc: '請求額より入金が少ない月。連絡文はコピーして自分で送ります。' }, live(function () {
-          var l = unpaid();
-          return l.length ? h('ul', { class: 'list' }, l.slice(0, 10).map(function (r) { return h('li', null, h('strong', null, r.student), '：' + A().ymLabel(r.month || m) + ' 残り ' + yen(num(r.amount) - num(r.paid)) + (r.due ? '（期限 ' + r.due + '）' : ''), ' ',
-            h('button', { type: 'button', class: 'btn tiny ghost', on: { click: function () { copy('fee', { 受講者: r.student, 月: A().ymLabel(r.month || m), 金額: yen(num(r.amount) - num(r.paid)) }); } } }, '連絡文をコピー')); })) : U.empty('未納はありません。');
+        U.card('月謝の未納', { cls: 'accent', desc: '期限を過ぎて、入金が足りない月。連絡文はコピーして自分で送ります。' }, live(function () {
+          var l = unpaid(), next = open().filter(function (r) { return !isLate(r); });
+          return h('div', null, l.length ? h('ul', { class: 'list' }, l.slice(0, 10).map(function (r) { return h('li', null, h('strong', null, r.student), '：' + A().ymLabel(r.month || m) + ' 残り ' + yen(num(r.amount) - num(r.paid)) + (r.due ? '（期限 ' + r.due + '）' : ''), ' ',
+            h('button', { type: 'button', class: 'btn tiny ghost', on: { click: function () { copy('fee', { 受講者: r.student, 月: A().ymLabel(r.month || m), 金額: yen(num(r.amount) - num(r.paid)) }); } } }, '連絡文をコピー')); })) : U.empty('期限を過ぎた未納はありません。'), next.length ? h('p', { class: 'small muted' }, '期限前（これから入金）：' + next.length + '件・' + yen(A().sum(next, function (r) { return num(r.amount) - num(r.paid); }))) : null);
         })),
         U.card('振替の残り（' + A().ymLabel(m) + '）', { desc: '受講者ごとの月の振替回数（台帳の「月の振替上限」、なければ設定の回数）。' }, live(function () {
           var ids = students.length ? students : Array.from(new Set(St.rows('lessonSessions').map(function (r) { return r.student; }).filter(Boolean))).sort();
@@ -82,7 +86,7 @@
     ],
     sample: function (H) {
       var st = Array.from({ length: 20 }, function (_, i) { return 'DEMO-S' + C.pad(i + 1); }), subj = ['英会話・初級', '英会話・中級', '数学（中1）', '数学（中2）', 'ピアノ・基礎', '書道', 'プログラミング入門', '国語（読解）'], times = [['16:00', '17:00'], ['17:10', '18:10'], ['18:20', '19:20'], ['19:30', '20:30']], ses = [];
-      for (var d = -41; d <= 21; d++) { var day = H.day(d), wd = H.weekday(day); if (wd === 0 || wd === 3) continue; times.forEach(function (t) { if (H.chance(0.25)) return; var s = H.pick(st), status = d < 0 ? H.pick(['出席', '出席', '出席', '出席', '欠席', '振替待ち']) : '予定'; ses.push({ date: day, student: s, subject: H.pick(subj), start: t[0], end: t[1], room: H.pick(['教室A', '教室A', '教室B']), status: status, due: status === '振替待ち' ? H.day(H.int(3, 20)) : '', done: false, memo: status === '欠席' ? '当日連絡あり' : '' }); }); }
+      for (var d = -41; d <= 21; d++) { var day = H.day(d), wd = H.weekday(day); if (wd === 0 || wd === 3) continue; times.forEach(function (t) { if (H.chance(0.25)) return; var s = H.pick(st), status = d < 0 ? H.pick(['出席', '出席', '出席', '出席', '欠席', '振替待ち']) : '予定'; ses.push({ date: day, student: s, subject: subj[st.indexOf(s) % subj.length], start: t[0], end: t[1], room: H.pick(['教室A', '教室A', '教室B']), status: status, due: status === '振替待ち' ? H.day(H.int(3, 20)) : '', done: false, memo: status === '欠席' ? '当日連絡あり' : '' }); }); }
       return {
         lessonSessions: ses,
         lessonStudents: st.map(function (s, i) { return { student: s, course: subj[i % subj.length], weekday: '月火木金土'[i % 5], time: times[i % 4][0], fee: [8800, 9900, 11000][i % 3], makeup: i % 4 === 0 ? 1 : '', contact: H.pick(['保護者へLINE', '保護者へメール', '本人へメール']), start: H.day(-H.int(60, 700)), active: true, memo: '' }; }),

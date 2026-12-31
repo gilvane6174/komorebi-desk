@@ -98,11 +98,11 @@
   }
   function home() {
     var m = A().ui.month;
-    return [A().homeCard('今月の作業', { action: A().navBtn('work', '工数を開く'), easy: true }, A().live(function () {
+    return [A().homeCard(A().monthWord() + 'の作業', { action: A().navBtn('work', '工数を開く'), easy: true }, A().live(function () {
       var w = workMonth(m);
       return h('div', { class: 'stats' }, U.stat('作業時間', C.hoursLabel(w.minutes), w.days + '日'), U.stat('売上・報酬（合計）', yen(w.sales + w.hourly)), U.stat('平均時給', w.perHour ? yen(w.perHour) : '—'));
     }))];
   }
   root.KD.work = { workMonth: workMonth };
-  root.KD.mod({ id: 'work', title: '業務・工数', icon: '工', order: 20, collections: cols, sample: sample, view: view, home: home });
+  root.KD.mod({ id: 'work', title: '業務・工数', order: 20, collections: cols, sample: sample, view: view, home: home });
 })(this);

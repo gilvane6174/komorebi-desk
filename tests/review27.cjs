@@ -1,4 +1,4 @@
-/* v2.7.0-review: オーナーレビュー（利用者版）とClaudeレビュー対応の確認。Playwrightがある開発環境だけで実行。 */
+/* v2.7.0-review: 利用者版と、そのほかの直しの確認。Playwrightがある開発環境だけで実行。 */
 const fs=require('fs'),path=require('path'),assert=require('assert/strict');
 module.exports=async function(browser,root){
  const out=[],net=[],errors=[];
@@ -16,9 +16,9 @@ module.exports=async function(browser,root){
   await check(ed+': settings fit 390px',async()=>{await p.evaluate(()=>location.hash='#settings');await p.waitForTimeout(80);assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth),390);});
   await c.close();}
  ({c,p}=await open('life'));
- await check('life: health and work overlay uses attendance when no work log',async()=>{await p.evaluate(()=>location.hash='#home');await p.waitForTimeout(80);assert.ok(await p.getByText('直近90日：体調ごとの出勤した割合',{exact:true}).count());assert.ok((await p.locator('.ov-day').count())>=28);});
+ await check('life: health and work overlay uses attendance when no work log',async()=>{await p.evaluate(()=>location.hash='#home');await p.waitForTimeout(80);assert.ok(await p.getByText('直近90日：体調ごとの出勤した割合（休日・有給を除く）',{exact:true}).count());assert.ok((await p.locator('.ov-day').count())>=28);});
  await c.close();({c,p}=await open('full'));
- await check('full: overlay uses work hours and never edits records',async()=>{const before=await p.evaluate(()=>JSON.stringify(Store.get().collections));await p.evaluate(()=>location.hash='#health');await p.waitForTimeout(80);assert.ok(await p.getByText('直近90日：体調ごとの平均作業時間',{exact:true}).count());assert.equal(await p.evaluate(()=>JSON.stringify(Store.get().collections)),before);});
+ await check('full: overlay uses work hours and never edits records',async()=>{const before=await p.evaluate(()=>JSON.stringify(Store.get().collections));await p.evaluate(()=>location.hash='#health');await p.waitForTimeout(80);assert.ok(await p.getByText('直近90日：体調ごとの平均作業時間（作業を記録した日だけ）',{exact:true}).count());assert.equal(await p.evaluate(()=>JSON.stringify(Store.get().collections)),before);});
  await check('business home shows calm one-line counts instead of large alerts',async()=>{await p.evaluate(()=>location.hash='#home');await p.waitForTimeout(80);assert.equal(await p.locator('.today-stats').count(),0);assert.equal(await p.locator('.today-line li').count(),3);});
  await check('welfare samples stay within a small-office scale',async()=>{const r=await p.evaluate(()=>{const w=Store.rows('facilityWorkers').filter(x=>x.month===App.ui.month).reduce((a,x)=>a+Calc.num(x.hours),0)/160;const days=Store.rows('facilityBenefits').map(x=>Calc.num(x.days));return {fte:w,maxDays:Math.max(...days),tutor:Store.rows('lessonSessions').length,craft:Store.rows('craftOrders').length,service:Store.rows('serviceJobs').length};});assert.ok(r.fte>2&&r.fte<10,'fte '+r.fte);assert.ok(r.maxDays<=31);assert.ok(r.tutor>=20&&r.craft>=10&&r.service>=10,JSON.stringify(r));});
  await c.close();({c,p}=await open('salon'));

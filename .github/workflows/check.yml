@@ -6,6 +6,7 @@ permissions:
 jobs:
   check:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -13,5 +14,37 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
+      # 入ってはいけないもの（秘密の鍵・個人情報・見えない文字・AIの道具の設定・知らないファイルなど）が1つでもあれば、ここで止まる
+      - run: node tools/guard.cjs
+      - run: node tests/guard.cjs
+      - run: node tests/calc.cjs
+      - run: node tests/ai-prices.cjs
+      - run: node tests/logic.cjs
+      - run: node tests/review302.cjs
+      - run: node tests/workflows.cjs
       - run: node tools/build.cjs
       - run: node tools/check.cjs
+      # GitHubの実行環境にはじめから入っているChromeで、全部の版を開いて確かめる（追加の部品は入れない）
+      - run: node tests/smoke.cjs
+  # PRのとき：取り込む先（main）にある検査のプログラムで、PRの中身を調べる。PRの側で検査を書き換えても、ここでは効かない。PRのプログラムは動かさない
+  pr-guard:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: base
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: change
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - name: main の検査で、PRの中身を調べる
+        run: |
+          if [ -f base/tools/guard.cjs ]; then node base/tools/guard.cjs --pr base change
+          else echo "main にまだ検査が無い（はじめて入れる回）。check の検査だけで見る"; fi

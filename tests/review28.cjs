@@ -1,4 +1,4 @@
-/* v2.8.0：新機能の確認（シフト・明細CSV・元に戻す・一覧と編集フォーム・探す/操作・カレンダー・福祉・ふりかえり・通信0）。Playwrightがある開発環境だけで実行。 */
+/* 新機能の確認（シフト・明細CSV・元に戻す・一覧と編集フォーム・探す/操作・カレンダー・福祉・ふりかえり・通信0）。Playwrightがある開発環境だけで実行。 */
 const fs = require('fs'), path = require('path'), assert = require('assert/strict');
 module.exports = async function (browser, root) {
   const out = [], net = [], errors = [];
@@ -45,7 +45,7 @@ module.exports = async function (browser, root) {
     const r = await p.evaluate(() => {
       const rows = BankCSV.parseCSV('日付,摘要,お支払金額,お預り金額\n2026/10/01,"ﾃﾞﾝﾜ料金",3300,\n2026/10/02,ｻﾝﾌﾟﾙｼｮｳｼﾞ振込,,55000\n');
       const g = BankCSV.guessCols(rows[0]);
-      return { n: rows.length, g, d: BankCSV.toDate('R8.10.5'), d2: BankCSV.toDate('20261005'), num: BankCSV.toNum('△1,200円'), s: BankCSV.suggest('NTT 電話料金', false).account };
+      return { n: rows.length, g, d: BankCSV.toDate('R8.10.5'), d2: BankCSV.toDate('20261005'), num: BankCSV.parseAmount('△1,200円'), s: BankCSV.suggest('NTT 電話料金', false).account };
     });
     assert.equal(r.n, 3); assert.equal(r.g.date, 0); assert.equal(r.g.desc, 1); assert.equal(r.g.out, 2); assert.equal(r.g.inn, 3); assert.equal(r.d, '2026-10-05'); assert.equal(r.d2, '2026-10-05'); assert.equal(r.num, -1200); assert.equal(r.s, '通信費');
   });

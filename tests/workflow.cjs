@@ -43,7 +43,7 @@ function context(edition='full'){
  ctx.App={ui:{month:'2026-10'},render(){},applySettings(){},isSoftLocked(){return !!ctx.__locked;},live(fn){return fn();},field(label,control,hint){return ctx.UI.h('label',{class:'field'},ctx.UI.h('span',null,label),control,hint?ctx.UI.h('small',null,hint):null);},form(items){return ctx.UI.h('div',{class:'form'},items);},set(){return ctx.UI.h('input');},navBtn(id,label){return ctx.UI.h('a',{href:'#'+id},label);}};ctx.Visuals={donut(){return doc.createElement('div');}};
  // Load the same existing edition modules before the new core workbench.
  const ed=JSON.parse(fs.readFileSync(path.join(root,'editions.json')))[edition];
- for(const m of ed.mods){if(['client','facility','staff','team','make','tutor','craft','service','creator'].includes(m)&&!ctx.__records){vm.runInContext(fs.readFileSync(path.join(root,'src/core/records.js'),'utf8'),ctx);ctx.__records=true;}vm.runInContext(fs.readFileSync(path.join(root,'src/mod/'+m+'.js'),'utf8'),ctx);}
+ for(const m of ed.mods){if(['client','facility','staff','team','make','tutor','craft','service','creator','claims'].includes(m)&&!ctx.__records){vm.runInContext(fs.readFileSync(path.join(root,'src/core/records.js'),'utf8'),ctx);ctx.__records=true;}vm.runInContext(fs.readFileSync(path.join(root,'src/mod/'+m+'.js'),'utf8'),ctx);}
  vm.runInContext(fs.readFileSync(path.join(root,'src/core/workflow.js'),'utf8'),ctx);ctx.Store.load();return ctx;
 }
 function buttons(el,label){return el.querySelectorAll('button').filter(x=>x.textContent===label);}

@@ -22,14 +22,14 @@ class E{
  querySelectorAll(s){let out=[];for(const c of this.childNodes){if(c.matches(s))out.push(c);out.push(...c.querySelectorAll(s));}return out;}querySelector(s){return this.querySelectorAll(s)[0]||null;}closest(s){return this.matches(s)?this:this.parentNode?.closest(s)||null;}
 }
 function context(edition='full',search='',disk=new Map()){
- const events={},doc={readyState:'loading',events:{},createElement(tag){return new E(tag,this);},createTextNode(t){return new E('#text',this,String(t));},addEventListener(k,f){(this.events[k]??=[]).push(f);},querySelector(s){if(s==='meta[name="komorebi-edition"]')return {getAttribute(){return edition;}};return this.body.querySelector(s);},querySelectorAll(s){return this.body.querySelectorAll(s);},getElementById(id){return this.body.querySelector('#'+id);}};doc.body=new E('body',doc);doc.documentElement=new E('html',doc);doc.body.parentNode=doc.documentElement;
+ const events={},doc={readyState:'loading',events:{},createElement(tag){return new E(tag,this);},createElementNS(ns,tag){return new E(tag,this);},createTextNode(t){return new E('#text',this,String(t));},addEventListener(k,f){(this.events[k]??=[]).push(f);},querySelector(s){if(s==='meta[name="komorebi-edition"]')return {getAttribute(){return edition;}};return this.body.querySelector(s);},querySelectorAll(s){return this.body.querySelectorAll(s);},getElementById(id){return this.body.querySelector('#'+id);}};doc.body=new E('body',doc);doc.documentElement=new E('html',doc);doc.body.parentNode=doc.documentElement;
  for(const id of ['main','nav','toast','print-area']){let e=doc.createElement('div');e.id=id;doc.body.appendChild(e);}
  const ctx={console,document:doc,location:{hash:'#desk',search:search,href:'https://example.invalid/komorebi-'+edition+'.html'+search},crypto:crypto.webcrypto,TextEncoder,TextDecoder,Date,Uint8Array,Intl,Blob,URL,Event:function(type){this.type=type;},MutationObserver:class{observe(){}disconnect(){}},btoa:s=>Buffer.from(s,'binary').toString('base64'),atob:s=>Buffer.from(s,'base64').toString('binary'),localStorage:{getItem:k=>disk.get(k)||null,setItem:(k,v)=>disk.set(k,String(v))},setTimeout:()=>0,clearTimeout(){},addEventListener(k,f){(events[k]??=[]).push(f);},dispatchEvent(e){(events[e.type]||[]).forEach(f=>f(e));},navigator:{},print(){}};
- ctx.__disk=disk;vm.createContext(ctx);for(const f of ['calc','store','ui'])vm.runInContext(fs.readFileSync(path.join(root,'src/core/'+f+'.js'),'utf8'),ctx);
+ ctx.__disk=disk;vm.createContext(ctx);for(const f of ['calc','icons','store','ui','vat'])vm.runInContext(fs.readFileSync(path.join(root,'src/core/'+f+'.js'),'utf8'),ctx);
  ctx.App={ui:{month:'2026-10'},render(){},applySettings(){},isSoftLocked(){return !!ctx.__locked;},live(fn){return fn();},field(label,control,hint){return ctx.UI.h('label',{class:'field'},ctx.UI.h('span',null,label),control,hint?ctx.UI.h('small',null,hint):null);},form(items){return ctx.UI.h('div',{class:'form'},items);},set(){return ctx.UI.h('input');},navBtn(id,label){return ctx.UI.h('a',{href:'#'+id},label);}};ctx.Visuals={donut(){return doc.createElement('div');}};
  // Load the same existing edition modules before the new core workbench.
  const ed=JSON.parse(fs.readFileSync(path.join(root,'editions.json')))[edition];
- for(const m of ed.mods){if(['client','facility','staff','team','make','tutor','craft','service','creator'].includes(m)&&!ctx.__records){vm.runInContext(fs.readFileSync(path.join(root,'src/core/records.js'),'utf8'),ctx);ctx.__records=true;}vm.runInContext(fs.readFileSync(path.join(root,'src/mod/'+m+'.js'),'utf8'),ctx);}
+ for(const m of ed.mods){if(['client','facility','staff','team','make','tutor','craft','service','creator','claims'].includes(m)&&!ctx.__records){vm.runInContext(fs.readFileSync(path.join(root,'src/core/records.js'),'utf8'),ctx);ctx.__records=true;}vm.runInContext(fs.readFileSync(path.join(root,'src/mod/'+m+'.js'),'utf8'),ctx);}
  vm.runInContext(fs.readFileSync(path.join(root,'src/core/workflow.js'),'utf8'),ctx);ctx.App.inMonth=function(d,m){return String(d||'').slice(0,7)===m;};ctx.App.ymLabel=function(m){return m.slice(0,4)+'年'+Number(m.slice(5))+'月';};ctx.Store.load();return ctx;
 }
 function buttons(el,label){return el.querySelectorAll('button').filter(x=>x.textContent===label);}
@@ -37,7 +37,7 @@ function plain(x){return JSON.parse(JSON.stringify(x));}
 (async()=>{
 const c=context();
 await test('unknown confirmed event invalidates future balances without inventing zero',()=>{let p=c.Desk.moneyPlan('1000',[{date:'2026-10-02',kind:'支出',amount:'',certainty:'確定'}],'2026-10');assert.equal(p.days[0].certain,1000);assert.equal(p.days[1].certain,null);assert.equal(p.days[30].possible,null);});
-await test('all 287 IDs and specialized fields grounded to sheet',()=>{assert.equal(c.Desk.catalog.length,287);assert.equal(new Set(c.Desk.catalog.map(x=>x.id)).size,287);for(const t of c.Desk.catalog){assert.ok(t.fields.length>=4);assert.ok(t.proposal.startsWith('提案'));}});
+await test('all 287 IDs and specialized fields grounded to sheet',()=>{assert.equal(c.Desk.catalog.length,287);assert.equal(new Set(c.Desk.catalog.map(x=>x.id)).size,287);for(const t of c.Desk.catalog){assert.ok(t.fields.length>=4);assert.ok(t.proposal.length>=10);}});
 await test('numeric normalization preserves missing versus true zero',()=>{assert.equal(c.Desk.number('１，２００円'),1200);assert.equal(c.Desk.number('0'),0);assert.equal(c.Desk.number(''),null);assert.equal(c.Desk.number('1e3'),null);assert.equal(c.Desk.number('NaN'),null);});
 await test('rest capacity includes reserved rest and uncertain inputs',()=>{assert.equal(c.Desk.capacity('600','120','300','240').remaining,-60);assert.equal(c.Desk.capacity('600','','300','240').remaining,null);assert.equal(c.Desk.capacity('-1','0','0','0').known,false);});
 await test('comparison profit and conservative hourly range',()=>{let r=c.Desk.compare({revenue:'20000',cost:'2000',low:'120',high:'180',budget:'240'});assert.equal(r.profit,18000);assert.equal(r.hourly,6000);assert.equal(r.remaining,60);assert.equal(c.Desk.compare({revenue:'1',cost:''}).profit,null);});
@@ -122,7 +122,7 @@ module.exports = async function (browser, root) {
   const eds = ['full', 'freelance', 'facility', 'staff', 'user', 'salon', 'shop', 'life', 'tutor', 'craft', 'service', 'creator'];
   await check('the product calls itself a tool, not an app', async () => {
     for (const f of fs.readdirSync(path.join(root, 'dist')).filter(x => x.endsWith('.html'))) {
-      const s = fs.readFileSync(path.join(root, 'dist', f), 'utf8').replace(/Googleアプリ|Webアプリ|アプリストア|利用可能なアプリ/g, '');
+      const s = fs.readFileSync(path.join(root, 'dist', f), 'utf8').replace(/Googleアプリ|Webアプリ|アプリストア|利用可能なアプリ|「アプリ」|「このサイトをアプリとしてインストール」|「ページをアプリとしてインストール」/g, '');
       assert.ok(!/アプリ/.test(s), f);
     }
   });

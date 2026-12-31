@@ -10,7 +10,7 @@ module.exports = async (browser, root) => {
   await p.goto('file:///' + path.join(root, 'dist/komorebi-full.html').replaceAll('\\','/'));
   await p.getByRole('button',{name:'サンプルを見てみる',exact:true}).click();
   await check('published holiday dates include substitute and bridge days', async()=>{
-    assert.deepEqual(await p.evaluate(()=>['2026-05-06','2026-09-22','2027-03-22','2028-01-01'].map(d=>KD.shift.holidayName(d,{}))), ['振替休日','国民の休日','振替休日','']);
+    assert.deepEqual(await p.evaluate(()=>['2026-05-06','2026-09-22','2027-03-22','2028-01-01','2028-03-20','2029-01-01'].map(d=>KD.shift.holidayName(d,{}))), ['振替休日','国民の休日','振替休日','元日','春分の日（見込み）','']);
   });
   await check('holiday settings preserve legacy weekdays and support weekend or closure', async()=>{
     assert.deepEqual(await p.evaluate(()=>{const t={code:'D',needWeekday:2,needWeekend:1};return [{},{holidayMode:'weekend'},{holidayMode:'closed'}].map(s=>KD.shift.dayNeed('2026-11-03',t,s,[]));}),[2,1,0]);
@@ -23,7 +23,7 @@ module.exports = async (browser, root) => {
     assert.deepEqual(r,{a:['休','有'],locked:true,opened:['D','有'],short:0});
   });
   await check('custom holidays reject invalid dates and do not infer unknown years',async()=>{
-    assert.deepEqual(await p.evaluate(()=>['2028-01-01','2028-02-30','2028-02-29'].map(d=>KD.shift.holidayName(d,{holidayDates:'2028-01-01,2028-02-30\n2028-02-29'}))),['指定した休日','','指定した休日']);
+    assert.deepEqual(await p.evaluate(()=>['2029-01-01','2028-02-30','2028-02-29'].map(d=>KD.shift.holidayName(d,{holidayDates:'2029-01-01,2028-02-30\n2028-02-29'}))),['指定した休日','','指定した休日']);
   });
   await check('bank headers with units select transaction date and separate debit/credit',async()=>{
     assert.deepEqual(await p.evaluate(()=>BankCSV.guessCols(['照会口座','番号','勘定日','(起算日)','出金金額(円)','入金金額(円)','残高(円)','摘要'])),{date:2,desc:7,out:4,inn:5,amount:-1});
@@ -49,6 +49,9 @@ module.exports = async (browser, root) => {
   await check('invalid dates, amounts and simultaneous debit/credit are counted separately',async()=>{
     assert.deepEqual(await p.evaluate(()=>{const r=BankCSV.prepareRows([['2026/10/01','架空',100,0],['bad','架空',100,0],['2026/10/02','架空','abc',0],['2026/10/03','架空',100,200],['2026/10/04','架空',0,500]],{date:0,desc:1,out:2,inn:3,amount:-1},'銀行振込',false);return {n:r.items.length,skipped:r.skipped,amounts:r.items.map(x=>x.amount),in:r.items.map(x=>x.isIn)};}),{n:2,skipped:3,amounts:[100,500],in:[false,true]});
   });
+  await check('card refund lowers the expense; similar bank income stays income',async()=>{
+    assert.deepEqual(await p.evaluate(()=>{const c={date:0,desc:1,out:-1,inn:-1,amount:2};return [BankCSV.prepareRows([['2026/10/05','はじめての店',-300]],c,'カード',true).items[0],BankCSV.prepareRows([['2026/10/05','架空',300]],c,'銀行振込',false).items[0]].map(x=>[x.amount,x.isIn,x.s.kind]);}),[[-300,true,'経費'],[300,true,'売上']]);
+  });
   await check('negative card refund follows the explicitly selected option',async()=>{
     assert.deepEqual(await p.evaluate(()=>[false,true].map(opt=>BankCSV.prepareRows([['2026/10/01','架空返品','-1200']],{date:0,desc:1,out:-1,inn:-1,amount:2},'カード',opt).items[0].isIn)),[false,true]);
   });
@@ -70,7 +73,7 @@ module.exports = async (browser, root) => {
     assert.equal(await p.evaluate(()=>JSON.stringify(Store.rows('shiftPlan'))),before);
   });
   await check('unknown holiday year is visible in the interface',async()=>{
-    await p.evaluate(()=>{App.ui.month='2028-01';App.render();});
+    await p.evaluate(()=>{App.ui.month='2029-01';App.render();});
     assert.ok((await p.locator('.holiday-note').innerText()).includes('未収録'));
   });
   await check('statement upload and mapping do not write before final confirmation',async()=>{
@@ -91,7 +94,7 @@ module.exports = async (browser, root) => {
   // v0.1.0: fictional examples across all editions, without touching owner records.
   await check('sample records cover every business module with richer linked examples',async()=>{
     await p.evaluate(()=>Store.resetSample());
-    assert.deepEqual(await p.evaluate(()=>({staff:Store.rows('shiftStaff').length,requests:Store.rows('shiftRequests').length,needs:Store.rows('shiftNeeds').length,users:Store.rows('facilityBenefits').length,clients:Store.rows('clients').length,customers:Store.rows('customers').length,products:Store.rows('products').length,students:Store.rows('lessonStudents').length,fees:Store.rows('lessonFees').length,orders:Store.rows('craftOrders').length,works:Store.rows('creatorWorks').length,jobs:Store.rows('serviceJobs').length,team:Store.rows('teamTasks').length,make:Store.rows('makeJobs').length,months:Store.rows('household').length})),{staff:20,requests:68,needs:3,users:18,clients:16,customers:36,products:18,students:20,fees:120,orders:54,works:10,jobs:56,team:30,make:30,months:12});
+    assert.deepEqual(await p.evaluate(()=>({staff:Store.rows('shiftStaff').length,requests:Store.rows('shiftRequests').length,needs:Store.rows('shiftNeeds').length,users:Store.rows('facilityBenefits').length,clients:Store.rows('clients').length,customers:Store.rows('customers').length,products:Store.rows('products').length,students:Store.rows('lessonStudents').length,fees:Store.rows('lessonFees').length,orders:Store.rows('craftOrders').length,works:Store.rows('creatorWorks').length,jobs:Store.rows('serviceJobs').length,team:Store.rows('teamTasks').length,make:Store.rows('makeJobs').length,months:Store.rows('household').length})),{staff:20,requests:68,needs:3,users:18,clients:16,customers:48,products:19,students:20,fees:120,orders:54,works:10,jobs:56,team:30,make:30,months:12});
   });
   await check('fictional IDs connect requests, plans, invoices, lessons and recipes',async()=>{
     assert.equal(await p.evaluate(()=>{const has=(k,f,v)=>Store.rows(k).some(r=>r[f]===v);return Store.rows('shiftRequests').every(r=>has('shiftStaff','code',r.code))&&Store.rows('shiftPlan').every(r=>has('shiftStaff','code',r.code))&&Store.rows('facilityPlans').every(r=>has('facilityBenefits','person',r.person))&&Store.rows('invoices').every(r=>has('clients','name',r.client))&&Store.rows('lessonFees').every(r=>has('lessonStudents','student',r.student))&&Store.rows('craftRecipes').every(r=>has('craftProducts','code',r.product)&&has('craftMaterials','code',r.material));}),true);
@@ -104,6 +107,9 @@ module.exports = async (browser, root) => {
   });
   await check('existing saved owner records are not reseeded on reload',async()=>{
     const count=await p.evaluate(()=>{Store.addRow('teamTasks',{title:'OWNER_TEST',owner:'TEST',due:'',done:false,memo:'synthetic test marker'});return Store.rows('teamTasks').length;});await p.evaluate(()=>Store.flush());await p.reload();assert.equal(await p.evaluate(()=>Store.rows('teamTasks').length),count);assert.equal(await p.evaluate(()=>Store.rows('teamTasks').filter(x=>x.title==='OWNER_TEST').length),1);
+  });
+  await check('overdue accident reports stay on top and infection drills follow the service',async()=>{
+    assert.deepEqual(await p.evaluate(()=>{const rows=n=>[...document.querySelectorAll('.card')].filter(c=>c.textContent.includes(n))[0];location.hash='#facility';return new Promise(ok=>setTimeout(()=>{const first=rows('気をつけること').querySelector('li').textContent;ok(/報告/.test(first));},300));}),true);
   });
   await check('clearing sample data leaves all business and fleet collections empty',async()=>{
     await p.evaluate(()=>Store.startFresh());assert.equal(await p.evaluate(()=>Object.values(Store.get().collections).reduce((s,r)=>s+r.length,0)),0);assert.equal(await p.evaluate(()=>Store.get().sample),false);

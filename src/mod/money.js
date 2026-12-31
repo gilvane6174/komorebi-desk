@@ -46,7 +46,7 @@
   function fixedMonth(m) {
     var due = 0, monthly = 0;
     St.rows('fixed').forEach(function (r) {
-      if (!r.end || String(r.end).slice(0, 7) >= m) monthly += C.monthlyEquivalent(r.amount, r.cycle);
+      if ((!r.end || String(r.end).slice(0, 7) >= m) && !(r.base && String(r.base).slice(0, 7) > m)) monthly += C.monthlyEquivalent(r.amount, r.cycle);
       if (C.dueInMonth(r.base, r.cycle, r.end, m)) due += num(r.amount);
     });
     return { due: due, monthly: Math.round(monthly) };
@@ -55,24 +55,24 @@
   function householdMonth(m) { var r = St.rows('household').filter(function (x) { return x.month === m; })[0]; return r ? ['food', 'daily', 'utilities', 'transport', 'fun', 'other'].reduce(function (a, k) { return a + num(r[k]); }, 0) : 0; }
 
   function sample(H) {
-    var inc = [], hh = [];
+    var inc = [], hh = [], care = ['facility', 'staff', 'user'].indexOf(KD.edition) >= 0;
     for (var m = -11; m <= 0; m++) {
-      inc.push({ month: H.month(m), unitSales: H.round(H.int(15000, 60000), 1000), wages: H.round(H.int(12000, 25000), 100), pension: m % 2 === 0 ? 141216 : 0, allowance: 0, other: 0, serviceFee: 0 });
-      hh.push({ month: H.month(m), food: H.round(H.int(22000, 32000), 100), daily: H.round(H.int(2000, 6000), 100), utilities: H.round(H.int(7000, 13000), 100), transport: H.round(H.int(1000, 5000), 100), fun: H.round(H.int(2000, 8000), 100), other: H.round(H.int(0, 5000), 100) });
+      inc.push({ month: H.month(m), unitSales: care ? 0 : H.round(H.int(210000, 340000), 1000), wages: care ? H.round(H.int(12000, 25000), 100) : 0, pension: 0, allowance: Number(H.month(m).slice(5)) % 2 === 0 ? 20000 : 0, other: 0, serviceFee: 0 });
+      hh.push({ month: H.month(m), food: H.round(H.int(46000, 62000), 100), daily: H.round(H.int(2000, 6000), 100), utilities: H.round(H.int(7000, 13000), 100), transport: H.round(H.int(1000, 5000), 100), fun: H.round(H.int(2000, 8000), 100), other: H.round(H.int(0, 5000), 100) });
     }
     var b = H.dom(27);
     return {
       monthlyIncome: inc, household: hh,
       fixed: [
-        { name: '家賃（例）', kind: '住居', cycle: 1, amount: 52000, base: H.dom(27), end: '', business: true, review: false },
-        { name: 'スマホ（例）', kind: '通信', cycle: 1, amount: 2900, base: b, end: '', business: true, review: false },
+        { name: '家賃（例）', kind: '住居', cycle: 1, amount: 78000, base: H.dom(27), end: '', business: false, review: false },
+        { name: 'スマホ2台（例）', kind: '通信', cycle: 1, amount: 6400, base: b, end: '', business: true, review: false },
         { name: '光回線（例）', kind: '通信', cycle: 1, amount: 5500, base: b, end: '', business: true, review: false },
-        { name: 'AIサービス（例）', kind: 'AI・ソフト', cycle: 1, amount: 3000, base: b, end: '', business: true, review: false },
+        { name: '写真の保管（例）', kind: 'サブスク', cycle: 1, amount: 400, base: b, end: '', business: true, review: false },
         { name: '動画配信（例）', kind: 'サブスク', cycle: 1, amount: 1200, base: b, end: '', business: false, review: true },
         { name: '音楽配信（例）', kind: 'サブスク', cycle: 1, amount: 1080, base: b, end: '', business: false, review: true },
         { name: '医療保険（例）', kind: '保険', cycle: 1, amount: 3800, base: b, end: '', business: false, review: false },
-        { name: '奨学金の返済（例）', kind: '返済', cycle: 1, amount: 9000, base: b, end: '', business: false, review: false },
-        { name: 'パソコン分割（例）', kind: '分割', cycle: 1, amount: 5000, base: b, end: C.addMonths(H.today, 14), business: true, review: false },
+        { name: '車のローン（例）', kind: '返済', cycle: 1, amount: 18000, base: b, end: '', business: false, review: false },
+        { name: '冷蔵庫の分割（例）', kind: '分割', cycle: 1, amount: 7000, base: b, end: C.addMonths(H.today, 14), business: false, review: false },
         { name: '火災保険（例・2年ごと）', kind: '保険', cycle: 24, amount: 16000, base: H.dom(10, -H.int(1, 20)), end: '', business: false, review: false }
       ]
     };
@@ -110,11 +110,11 @@
   }
   function home() {
     var m = A().ui.month;
-    return [A().homeCard('今月のお金', { action: A().navBtn('money', 'お金を開く'), easy: true }, A().live(function () {
+    return [A().homeCard(A().monthWord() + 'のお金', { action: A().navBtn('money', 'お金を開く'), easy: true }, A().live(function () {
       var inc = incomeMonth(m), fx = fixedMonth(m), med = medicalPaid(m), hh = householdMonth(m), out = inc.total - fx.due - med - hh;
       return h('div', { class: 'stats' }, U.stat('収入', yen(inc.total)), U.stat('固定費の支払', yen(fx.due)), U.stat('収入−支出', yen(out), '', out < 0 ? 'bad' : 'good'));
     }))];
   }
   KD.money = { fixedMonth: fixedMonth, incomeMonth: incomeMonth };
-  KD.mod({ id: 'money', title: 'お金', icon: '金', order: 35, collections: cols, sample: sample, view: view, home: home, defaults: { freeMoney: 10000, savings: [0, 10000, 30000] } });
+  KD.mod({ id: 'money', title: 'お金', order: 35, collections: cols, sample: sample, view: view, home: home, defaults: { freeMoney: 10000, savings: [0, 10000, 30000] } });
 })(this);

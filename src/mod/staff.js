@@ -1,5 +1,5 @@
 /*
- * こもれびデスク — 支援の記録（現場の生活支援員・職業指導員・就労支援員・世話人など）v2.8
+ * こもれびデスク — 支援の記録（現場の生活支援員・職業指導員・就労支援員・世話人など）
  * 支援記録（場面と定型文で書きやすく）・朝の様子チェック・作業の割り当て・申し送り（重要・既読）・
  * 個別支援計画とモニタリングの期限・ヒヤリハットと事故対応。利用者はIDで管理する。外部通信なし。サンプルはすべて架空。
  */
@@ -28,10 +28,10 @@
       fields: [f('date', '日付', 'date'), f('from', '送り手（職員ID）'), f('to', '宛先'), f('body', '内容', 'textarea'), f('important', '重要', 'check'), f('read', '既読', 'check'), f('readBy', '読んだ人（職員ID）')] },
     supportPlans: { title: '個別支援計画・モニタリング期限（現場用）', sensitive: true, desc: '現場で目標と支援内容を確認するための控え。正式な計画は事業所の様式で。',
       fields: [ID, f('title', '本人の目標'), f('action', '支援内容', 'textarea'), f('consent', '本人確認・同意の記録'), f('due', '見直し予定日', 'date'), f('done', '実施済', 'check'), f('memo', 'メモ', 'textarea')] },
-    incidents: { title: 'ヒヤリハット・事故対応', sensitive: true, desc: '責めるためではなく、次を防ぐための記録。事実・原因・対応・再発防止を分けて書きます。',
+    incidents: { title: 'ヒヤリハット・事故対応', sensitive: true, desc: 'けがや事故のときは、まず安全の確保・救急・医療機関への連絡を。この記録は責めるためではなく、次を防ぐための記録。事実・原因・対応・再発防止を分けて書きます。報告が必要かどうかは、事業所のある自治体の基準で確かめてください。',
       fields: [f('date', '日付', 'date'), f('time', '時刻', 'time'), ID, f('place', '場所'), f('level', '区分', 'select', { options: ['ヒヤリハット', '軽微な事故', '報告が必要な事故'] }),
         f('fact', '事実・状況', 'textarea'), f('cause', '原因', 'textarea'), f('response', '初動対応', 'textarea'), f('prevention', '再発防止', 'textarea'),
-        f('reported', '家族・市町村への報告', 'select', { options: ['不要', '済', '未'] }), f('due', '確認期限', 'date'), f('done', '対応済', 'check')] }
+        f('reported', '都道府県・市町村・家族への報告', 'select', { options: ['未確認', '未', '済', '不要'] }), f('due', '確認期限', 'date'), f('done', '対応済', 'check')] }
   };
   var TIPS = [
     '事実と解釈を分ける：「落ち着きがなかった」より「5分ごとに席を立った」。',
@@ -75,7 +75,7 @@
     function byP(r) { return !pid || r.person === pid; }
     v.appendChild(A().viewHead('支援の記録', '現場の支援者向け。今日の様子・作業・支援記録・申し送りを、短い時間で残せるように。正式な個別支援計画の代わりではありません。', sel));
     v.appendChild(A().grid(
-      U.card('今日の様子（気になる人）', { cls: 'accent' }, live(function () {
+      U.card('今日の様子（声をかけたいこと）', { cls: 'accent' }, live(function () {
         var list = St.rows('staffChecks').filter(function (r) { return r.date === today && byP(r) && concern(r); });
         return list.length ? h('ul', { class: 'list' }, list.map(function (r) { return h('li', null, h('strong', null, r.person), '：', concernText(r), r.note ? '（' + r.note + '）' : ''); })) : U.empty('今日は気になる記録はありません。');
       })),
@@ -89,7 +89,7 @@
       })),
       U.card('記録のコツ', null, h('ul', { class: 'list small' }, TIPS.map(function (t) { return h('li', null, t); })))));
     function allRows(key, extra) { return h('button', { type: 'button', class: 'btn small', on: { click: function () {
-      var done = {}; St.rows(key).forEach(function (r) { if (r.date === today) done[r.person] = 1; });
+      var done = Object.create(null); St.rows(key).forEach(function (r) { if (r.date === today) done[r.person] = 1; });
       var add = all.filter(function (u) { return !done[u]; }).map(function (u) { var o = { date: today, person: u }; if (extra) Object.keys(extra).forEach(function (k) { o[k] = extra[k]; }); return o; });
       if (!add.length) { U.toast('今日の行はすべてあります'); return; } St.addRows(key, add); U.toast(add.length + '人分の行を追加しました', { label: '元に戻す', fn: function () { St.undo(); } });
     } } }, '今日の行を全員分つくる'); }
@@ -104,7 +104,7 @@
     v.appendChild(U.table('staffHandover', { sort: function (a, b) { return (a.read ? 1 : 0) - (b.read ? 1 : 0) || String(b.date).localeCompare(String(a.date)); }, newRow: function () { return { date: today, to: '全員' }; } }));
     v.appendChild(U.table('supportPlans', { filter: byP, sort: function (a, b) { return String(a.due).localeCompare(String(b.due)); }, newRow: function () { return { person: pid }; } }));
     v.appendChild(incidentReports());
-    v.appendChild(U.table('incidents', { filter: byP, sort: function (a, b) { return String(b.date).localeCompare(String(a.date)); }, newRow: function () { return { date: today, person: pid, level: 'ヒヤリハット', reported: '不要' }; } }));
+    v.appendChild(U.table('incidents', { filter: byP, sort: function (a, b) { return String(b.date).localeCompare(String(a.date)); }, newRow: function () { return { date: today, person: pid, level: 'ヒヤリハット', reported: '未確認' }; } }));
     return v;
   }
   var INCIDENT_TEMPLATE='ヒヤリハット・事故報告書\n日付：{date}　時刻：{time}\n利用者ID：{person}\n場所：{place}　区分：{level}\n発生した事実：{fact}\n原因の検討：{cause}\n初動対応：{response}\n再発防止策：{prevention}\n報告状況：{reported}\n確認期限：{due}　対応完了：{done}';
@@ -113,14 +113,22 @@
       root.KDReports.editor('staff','incidentTemplate','帳票テンプレート（{date}などの差込項目が使えます）',INCIDENT_TEMPLATE),
       h('div',{class:'btn-row'},St.rows('incidents').slice().sort(function(a,b){return String(b.date).localeCompare(String(a.date));}).map(function(r){return h('button',{type:'button',class:'btn small ghost',on:{click:function(){root.KDReports.report('事故・ヒヤリハット報告書',root.KDReports.format(St.modSettings('staff').incidentTemplate||INCIDENT_TEMPLATE,r));}}},(r.date||'日付なし')+' '+(r.person||'対象未入力')+' 印刷');})));
   }
+  // 事故・ヒヤリハットの報告もれ（運営者の画面がある版では、そちらの「気をつけること」に出す）
+  function incidentsCard() {
+    if (KD.has('facility')) return null;
+    return A().homeCard('事故・ヒヤリハットの報告', { action: A().navBtn('staff', '記録を開く') }, A().live(function () {
+      var list = St.rows('incidents').filter(function (r) { return !r.reported || r.reported === '未' || r.reported === '未確認'; });
+      return list.length ? h('ul', { class: 'list' }, list.slice(0, 5).map(function (r) { return h('li', null, U.badge(r.reported === '未' ? '報告が未' : '要確認', 'warn'), ' ', (r.date || '日付なし') + ' ' + (r.level || '')); })) : U.empty('報告を確かめていない記録はありません。');
+    }));
+  }
   function home() {
     return [A().homeCard('支援：未読の申し送り', { action: A().navBtn('staff', '記録を開く'), easy: true }, A().live(function () {
       var list = St.rows('staffHandover').filter(function (r) { return !r.read; });
       return list.length ? h('ul', { class: 'list' }, list.slice(0, 4).map(function (r) { return h('li', null, r.important ? U.badge('重要', 'bad') : null, ' ', r.body); })) : U.empty('未読はありません。');
-    })), A().homeCard('今日の様子（気になる人）', { easy: true }, A().live(function () {
+    })), A().homeCard('今日の様子（声をかけたいこと）', { easy: true }, A().live(function () {
       var list = St.rows('staffChecks').filter(function (r) { return r.date === C.today() && concern(r); });
       return list.length ? h('ul', { class: 'list' }, list.map(function (r) { return h('li', null, r.person + '：' + concernText(r)); })) : U.empty('気になる記録はありません。');
-    }))];
+    })), incidentsCard()].filter(Boolean);
   }
-  KD.mod({ id: 'staff', title: '支援の記録', icon: '支', order: 8, collections: cols, sample: sample, view: view, home: home });
+  KD.mod({ id: 'staff', title: '支援の記録', order: 8, collections: cols, sample: sample, view: view, home: home });
 })(this);

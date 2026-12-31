@@ -4,7 +4,7 @@ komorebi-desk_*.json
 komorebi-locked-recovery.json
 node_modules/
 original/
-review/*.png
+review/
 komorebi-fleet-recovery*.zip
 fleet.json
 role-*.md
