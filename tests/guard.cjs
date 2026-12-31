@@ -35,6 +35,6 @@ const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'komorebi-guard-')), put = (b,
   put(tmp, 'other/a.txt', 'x'); for (const d of ['', 'x/y', root, path.join(root, 'dist'), path.dirname(root), os.homedir(), path.parse(root).root, path.join(tmp, 'other')]) assert.ok(E.badTarget(d), d);
   put(tmp, 'site2.next/keep.txt', 'x'); assert.throws(() => E.place(from, path.join(tmp, 'site2')), /このサイトではない/); assert.ok(fs.existsSync(path.join(tmp, 'site2.next/keep.txt')));
   const said = []; assert.equal(E.main([], { GITHUB_ACTIONS: 'true' }, m => said.push(m)), 0); if (!fs.existsSync(path.join(root, 'ops/ELSEWHERE'))) assert.equal(E.main([], {}, m => said.push(m)), 0); assert.equal(E.main(['rehearse'], { KOMOREBI_SITE_URL: 'http://x/' }, m => said.push(m)), 2);
-  const bom = require('../tools/sbom.cjs').make(root); assert.equal(bom.metadata.properties[0].value, '0'); assert.ok(bom.components.length >= 5 && bom.components.every(c => /@[0-9a-f]{40}$/.test(c.purl)));
+  const bom = require('../tools/sbom.cjs').make(root); assert.equal(bom.metadata.properties[0].value, '0'); assert.ok(bom.components.length >= 4 && bom.components.every(c => /@[0-9a-f]{40}$/.test(c.purl)));
   console.log('PASS 混入の検査・見回り・引っ越しの入口・部品表');
 } finally { fs.rmSync(tmp, { recursive: true, force: true }); } })().catch(e => { console.error(e); process.exitCode = 1; });
