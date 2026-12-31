@@ -75,7 +75,7 @@ function scan(root) {
     if (/^\.github\/workflows\//.test(rel)) {
       const code = text.replace(/^\s*#.*$/gm, '');
       if (/pull_request_target|workflow_run|write-all|contents:\s*write|secrets\./.test(code)) add(rel, '自動処理に、使わない決まりの権限がある');
-      for (const m of code.matchAll(/uses:\s*(\S+)/g)) if (!/^(actions\/[a-z-]+|github\/codeql-action\/(init|analyze))@[0-9a-f]{40}$/.test(m[1])) add(rel, 'GitHub公式でない、または版が固定されていない部品');
+      for (const m of code.matchAll(/uses:\s*(\S+)/g)) if (!/^actions\/[a-z-]+@[0-9a-f]{40}$/.test(m[1])) add(rel, 'GitHub公式でない、または版が固定されていない部品');
     }
   }
   return out;

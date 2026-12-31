@@ -1,4 +1,4 @@
-# 毎週の公開（publish-site）・見回り（patrol）・コード検査（codeql）が60日で止まらないように、月に2回、「有効のまま」とGitHubに伝える。
+# 毎週の公開（publish-site）・見回り（patrol）が60日で止まらないように、月に2回、「有効のまま」とGitHubに伝える。
 # GitHub は、公開リポジトリに60日間動きが無いと、定期実行を自動で止める。
 #
 # 安全のための約束（中身は tests/workflows.cjs が一字一句で確かめる。変えるときは両方を直す）
@@ -29,7 +29,7 @@ jobs:
         run: |
           set -eu
           again() { "$@" || { sleep 20; "$@"; }; }
-          for f in pages.yml patrol.yml codeql.yml keepalive.yml; do
+          for f in pages.yml patrol.yml keepalive.yml; do
             state=$(again gh api "repos/$REPO/actions/workflows/$f" --jq .state)
             case "$state" in
               active|disabled_inactivity)
