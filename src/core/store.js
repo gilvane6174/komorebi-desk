@@ -116,7 +116,7 @@
   function cleanByShape(base, v) {
     if (!v || typeof v !== 'object' || Array.isArray(v)) return base;
     Object.keys(base).forEach(function (k) {
-      if (BAD[k] || !(k in v)) return;
+      if (k === '__proto__' || k === 'constructor' || k === 'prototype' || !Object.prototype.hasOwnProperty.call(v, k)) return;
       var b = base[k], x = v[k];
       if (b && typeof b === 'object' && !Array.isArray(b)) base[k] = cleanByShape(b, x);
       else if (Array.isArray(b)) { if (Array.isArray(x)) base[k] = x.slice(0, 20).map(Number).filter(isFinite); }
@@ -441,11 +441,16 @@
     touch();history.push({multi:snap,label:label||'まとめて保存'});if(history.length>20)history.shift();keys.forEach(function(k){state.collections[k]=prepared[k];});state.started=true;snap.forEach(function(s){if(s.rows!==JSON.stringify(rows(s.k)))trail(s.k,'batch');});changed();
   }
   function deleteRow(k, id) { var l = rows(k), i = l.findIndex(function (x) { return x._id === id; }); if (i >= 0) { remember(k, '削除'); l.splice(i, 1); trail(k, 'del'); changed(); } }
+  // 設定を名前で書く。プログラムの土台に触れる3つの名前は書かない。途中の入れ物は、自分が持っているものだけをたどる
   function setSetting(path, value) {
-    var s = state.settings, p = path.split('.');
-    for (var i = 0; i < p.length - 1; i++) { if (BAD[p[i]]) return; s = s[p[i]] = s[p[i]] && typeof s[p[i]] === 'object' ? s[p[i]] : {}; }
-    if (BAD[p[p.length - 1]]) return;
-    s[p[p.length - 1]] = value; save();
+    var s = state.settings, p = path.split('.'), last = p.pop();
+    for (var i = 0; i < p.length; i++) {
+      var k = p[i]; if (k === '__proto__' || k === 'constructor' || k === 'prototype') return;
+      if (!Object.prototype.hasOwnProperty.call(s, k) || !s[k] || typeof s[k] !== 'object') s[k] = {};
+      s = s[k];
+    }
+    if (last === '__proto__' || last === 'constructor' || last === 'prototype') return;
+    s[last] = value; save();
   }
   // 開いた回数など、記録ではない細かな値。すぐには書かず、次に記録を保存するときに一緒に残す（見るだけで別のタブの保存を止めない）
   function setLater(k, value) { if (k in CORE_DEFAULTS) state.settings[k] = value; }

@@ -95,5 +95,15 @@ module.exports = async (browser, root) => {
     assert.deepEqual(r.back.slice(-1), ['restore']); assert.deepEqual(r.cleaned, [{ t: '2026-01-01', k: 'clients', a: 'add', n: 1 }]); assert.deepEqual(r.old, []);
     await go(p, 'settings'); const card = p.locator('.card').filter({ hasText: 'いつ・どの表で・何をしたかの一覧' }).first(); await card.locator('summary').click(); assert.match(await card.innerText(), /「取引先.*」を消した/); await p.context().close();
   });
+  await check('設定の書き込みは、プログラムの土台に触れる名前を受けつけず、ふつうの設定は書ける', async () => {
+    const p = await open('full', { fresh: true });
+    const r = await p.evaluate(() => {
+      ['__proto__.x1', 'constructor.prototype.x2', 'mod.__proto__.x3', 'mod.tax.constructor.prototype.x4', 'mod.toString.x5', 'valueOf.x6', '__proto__', 'mod.prototype'].forEach(k => Store.setSetting(k, 'bad'));
+      const dirty = [1, 2, 3, 4, 5, 6].filter(i => ({})['x' + i] !== undefined || (() => 0)['x' + i] !== undefined || Object.prototype.toString['x' + i] !== undefined || Object.prototype.valueOf['x' + i] !== undefined);
+      Store.setSetting('fontScale', 110); Store.setSetting('mod.tax.year', 2026); Store.setSetting('mod.sample.deep', 'ok'); const s = Store.settings();
+      return { dirty, proto: Object.getPrototypeOf(s) === Object.prototype && Object.getPrototypeOf(s.mod) === Object.prototype, font: s.fontScale, year: s.mod.tax.year, deep: s.mod.sample.deep };
+    });
+    assert.deepEqual(r, { dirty: [], proto: true, font: 110, year: 2026, deep: 'ok' }); await p.context().close();
+  });
   return results;
 };
