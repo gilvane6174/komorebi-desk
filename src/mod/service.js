@@ -1,5 +1,5 @@
 /*
- * こもれびデスク — 訪問・作業管理（清掃・訪問サービスの小規模事業者）v2.8
+ * こもれびデスク — 訪問・作業管理（清掃・訪問サービスの小規模事業者）
  * 訪問予定（担当別・移動時間込みのタイムライン）、作業の種類ごとのチェックリストのひな形、作業報告書の印刷、見積と実費、再訪期限。
  * 現場はIDのみ。住所・鍵・暗証番号は保存しない。写真は「保管場所」だけをメモする。外部通信なし。サンプルはすべて架空。
  */
@@ -11,7 +11,7 @@
   function makeChecklist(job) {
     var tpl = St.rows('serviceTemplates').filter(function (t) { return t.kind && String(job.title || '').indexOf(t.kind) >= 0; }).sort(function (a, b) { return num(a.order) - num(b.order); });
     if (!tpl.length) tpl = St.rows('serviceTemplates').filter(function (t) { return t.kind === '共通'; });
-    var have = {}; St.rows('serviceChecks').forEach(function (c) { if (c.code === job.code) have[c.title] = 1; });
+    var have = Object.create(null); St.rows('serviceChecks').forEach(function (c) { if (c.code === job.code) have[c.title] = 1; });
     var add = tpl.filter(function (t) { return !have[t.item]; }).map(function (t) { return { code: job.code, title: t.item, owner: job.worker, due: job.date, done: false, memo: '' }; });
     if (!add.length) { U.toast('チェックリストはすでにあります（またはひな形がありません）'); return; }
     St.addRows('serviceChecks', add); U.toast(add.length + '項目のチェックリストを作りました', { label: '元に戻す', fn: function () { St.undo(); } });
@@ -32,7 +32,7 @@
     });
   }
   R.register({
-    id: 'service', title: '訪問・作業管理', icon: '訪', order: 20,
+    id: 'service', title: '訪問・作業管理', order: 20,
     lead: '清掃・訪問サービスの小規模事業者向け。訪問予定、チェックリスト、作業報告、見積と実費、再訪期限を管理。住所・鍵・暗証番号は保存しません。',
     defaults: { travelMin: 30, company: '' },
     cards: function (m) {
@@ -51,7 +51,7 @@
         desc: '現場はIDのみ。見積額と実費は参考記録。請求書や帳簿へは内容を照合して別途入力します。専門作業の安全基準を判定する機能ではありません。',
         filter: function (r, m) { return !r.date || A().inMonth(r.date, m); }, sort: function (a, b) { return String(a.date).localeCompare(String(b.date)) || String(a.start).localeCompare(String(b.start)); },
         fields: [date(), f('code', '作業ID'), f('site', '現場ID'), f('title', '作業内容'), f('worker', '担当'), f('start', '開始予定', 'time'), f('end', '終了予定', 'time'), f('travelMin', '移動（分）', 'number'), f('quote', '見積額', 'yen'), f('cost', '実費', 'yen'),
-          f('status', '作業状態', 'select', ['予定', '作業中', '完了', '再訪必要', '取消']), f('photos', '写真の保管場所（作業前後）'), f('due', '完了確認・再訪期限', 'date'), f('done', '確認済', 'check'), note('作業報告（住所・鍵情報なし）')] },
+          f('status', '作業状態', 'select', ['予定', '作業中', '完了', '再訪必要', '取消']), f('photos', '写真の保管場所（作業前後）'), f('entrust', '預かり物（鍵・カードなど。番号は書かない）'), f('returned', '預かり物を返した', 'check'), f('due', '完了確認・再訪期限', 'date'), f('done', '確認済', 'check'), note('作業報告（住所・鍵情報なし）')] },
       { key: 'serviceChecks', title: '作業前後の確認', sort: function (a, b) { return String(a.code).localeCompare(String(b.code)); }, fields: [f('code', '作業ID'), f('title', '確認項目'), f('owner', '担当'), f('due', '確認期限', 'date'), f('done', '確認済', 'check'), note()] },
       { key: 'serviceTemplates', title: 'チェックリストのひな形', desc: '作業内容に「種類」の言葉が入っていると、その項目でチェックリストを作ります。合うものがないときは「共通」を使います。',
         sort: function (a, b) { return String(a.kind).localeCompare(String(b.kind)) || num(a.order) - num(b.order); },

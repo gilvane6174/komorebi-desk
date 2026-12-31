@@ -1,0 +1,15 @@
+# GitHub の部品の新しい版を、月1回、1つのPRにまとめて知らせる。自動では取り込まない
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    open-pull-requests-limit: 1
+    # 出てすぐの版は使わない（乗っ取られた版が出回る期間を避ける）
+    cooldown:
+      default-days: 7
+    groups:
+      actions:
+        patterns:
+          - "*"

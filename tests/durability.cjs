@@ -32,7 +32,7 @@ module.exports = async function (browser, root) {
     await p.reload(); await p.waitForTimeout(150);
     assert.equal(await p.evaluate(() => Store.rows('supportRecords').length), 5000);
     const err = await p.evaluate(() => { try { Store.addRow('supportRecords', { date: '2026-01-01' }); return ''; } catch (e) { return e.message; } });
-    assert.ok(/5000件/.test(err), err); assert.equal(await p.evaluate(() => Store.rows('supportRecords').length), 5000);
+    assert.ok(/5,000件/.test(err), err); assert.equal(await p.evaluate(() => Store.rows('supportRecords').length), 5000);
     const imp = await p.evaluate(async () => { const st = JSON.parse(Store.backupText()); st.collections.supportRecords.push({ date: '2026-01-02' }); const raw = localStorage.getItem(Store.KEY); try { await Store.readBackup(JSON.stringify(st)); return 'accepted'; } catch (e) { return localStorage.getItem(Store.KEY) === raw ? 'refused-unchanged' : 'changed'; } });
     assert.equal(imp, 'refused-unchanged');
   });
@@ -49,7 +49,8 @@ module.exports = async function (browser, root) {
     await p.locator('details.archive input[type=month]').fill(month);
     await p.locator('details.archive').getByRole('button', { name: '内容を確認する', exact: true }).click();
     if (opts.pass) await p.getByLabel('保管ファイルのパスフレーズ', { exact: true }).fill(opts.pass);
-    await p.locator('dialog').getByRole('button', { name: '書き出す', exact: true }).click(); await p.waitForTimeout(150);
+    // 前の回のファイルを選ばないよう、今回の書き出しが終わるまで待つ（暗号化は機械が混むと時間がかかる）
+    await p.evaluate(() => { window.__saved = ''; }); await p.locator('dialog').getByRole('button', { name: '書き出す', exact: true }).click(); await p.waitForFunction(() => window.__saved); await p.waitForTimeout(150);
     if (opts.cancelExport) return;
     const saved = await p.evaluate(() => window.__saved);
     let text = opts.mutate ? opts.mutate(saved) : opts.useOld ? opts.useOld : saved;
@@ -133,9 +134,9 @@ module.exports = async function (browser, root) {
     assert.equal(r, true);
   });
   await c.close();
-  // --- GPT独立レビュー R48〜R50 ---
+  // --- ロックとバックアップの確認 ---
   ({ c, p } = await open('staff')); await fresh(p);
-  await check('R48: lock now with a failed save still hides the screen and stops input; the right passphrase reopens it and the unsaved row can be rescued', async () => {
+  await check('lock now with a failed save still hides the screen and stops input; the right passphrase reopens it and the unsaved row can be rescued', async () => {
     await p.evaluate(() => Store.enableLock('lock-pass-0001'));
     await p.evaluate(() => { Storage.prototype.setItem = function () { const e = new Error('quota'); e.name = 'QuotaExceededError'; throw e; }; Store.addRow('supportRecords', { observed: '未保存のロック前メモ' }); });
     await p.evaluate(() => location.hash = '#settings'); await p.waitForTimeout(120);
@@ -153,7 +154,7 @@ module.exports = async function (browser, root) {
   });
   await c.close();
   ({ c, p } = await open('life')); await fresh(p);
-  await check('R49: a plain download is not counted as a finished backup until the downloaded file is picked and matches', async () => {
+  await check('a plain download is not counted as a finished backup until the downloaded file is picked and matches', async () => {
     await p.evaluate(() => { window.showSaveFilePicker = undefined; location.hash = '#settings'; }); await p.waitForTimeout(100);
     const before = await p.evaluate(() => Store.get().lastBackupAt);
     let dl = p.waitForEvent('download');
@@ -171,19 +172,34 @@ module.exports = async function (browser, root) {
   });
   await c.close();
   ({ c, p } = await open('full')); await fresh(p);
-  await check('R50: archiving many tables at once is undone in one step', async () => {
+  await check('古い記録を移すとき、日々の記録だけを外し、台帳と残りの計算に使う表は残す。1回で元に戻せる', async () => {
     const r = await p.evaluate(() => {
       const keys = Object.keys(KD.defs).filter(k => KD.defs[k].fields.some(f => f.type === 'date'));
-      keys.forEach(k => { const f = KD.defs[k].fields.filter(x => x.type === 'date'); const d = (f.find(x => x.k === 'date') || f[0]).k; const o = {}; o[d] = '2024-05-01'; Store.addRows(k, [o]); });
-      const before = JSON.stringify(Store.get().collections), n = Store.archiveBefore('2025-01', 'test.json');
-      const mid = keys.filter(k => Store.rows(k).length).length; Store.undo();
-      return { tables: keys.length, removed: n, mid, same: JSON.stringify(Store.get().collections) === before };
+      keys.forEach(k => { const o = { done: true }; KD.defs[k].fields.filter(x => x.type === 'date').forEach(f => { o[f.k] = '2024-05-01'; }); Store.addRows(k, [o]); });
+      const before = JSON.stringify(Store.get().collections), plan = Store.archivePlan('2025-01').map(x => x.key), n = Store.archiveBefore('2025-01', 'test.json');
+      const left = keys.filter(k => Store.rows(k).length); Store.undo();
+      return { keys, plan, removed: n, left, same: JSON.stringify(Store.get().collections) === before };
     });
-    assert.ok(r.tables >= 21, 'tables ' + r.tables); assert.equal(r.removed, r.tables); assert.equal(r.mid, 0); assert.equal(r.same, true);
+    assert.ok(r.plan.length >= 20, 'tables ' + r.plan.length); assert.equal(r.removed, r.plan.length); assert.equal(r.left.length, r.keys.length - r.plan.length); assert.equal(r.same, true);
+    for (const k of ['customers', 'tickets', 'lessonStudents', 'assets', 'fixed', 'facilityBenefits', 'facilityPlans', 'moves', 'myPocket', 'custodyMoney', 'facilityMonitors']) assert.ok(r.left.includes(k), k);
+    for (const k of ['ledger', 'reservations', 'health', 'supportRecords']) assert.ok(r.plan.includes(k), k);
+  });
+  await check('まだ終わっていない記録は、古くても外さない', async () => {
+    assert.deepEqual(await p.evaluate(() => { Store.startFresh(); Store.addRows('invoices', [{ date: '2024-05-01', no: 'A', status: '送付済' }, { date: '2024-05-01', no: 'B', status: '入金済' }]); Store.addRows('supportRecords', [{ date: '2024-05-01', done: false }, { date: '2024-05-01', done: true }]); Store.archiveBefore('2025-01', 't.json'); return [Store.rows('invoices').map(r => r.no), Store.rows('supportRecords').map(r => r.done)]; }), [['A'], [false]]);
+  });
+  await check('写真を入れた記録を、保存・再読込・バックアップで失わない', async () => {
+    await p.evaluate(() => { Store.startFresh(); Store.addRow('customers', { cid: 'C-001', hairImage: 'data:image/jpeg;base64,' + 'A'.repeat(100000) }); return Store.flush(); });
+    await p.reload(); assert.equal(await p.evaluate(() => Store.recoveryText()), ''); assert.equal(await p.evaluate(() => Store.rows('customers')[0].hairImage.length), 100023);
+    assert.equal(await p.evaluate(async () => (await Store.readBackup(Store.backupText())).collections.customers[0].hairImage.length), 100023);
+    assert.equal(await p.evaluate(async () => { const t = JSON.parse(Store.backupText()); t.collections.customers[0].name = 'x'.repeat(5001); try { await Store.readBackup(JSON.stringify(t)); return 'read'; } catch (e) { return 'stopped'; } }), 'stopped');
+  });
+  await check('ロックに失敗したら、ロックなしで保存を続けられる', async () => {
+    const r = await p.evaluate(async () => { const real = Storage.prototype.setItem; Storage.prototype.setItem = function (k, v) { if (/komorebi-locked|"iv"/.test(String(v))) throw new DOMException('full', 'QuotaExceededError'); return real.call(this, k, v); }; let m = ''; try { await Store.enableLock('test-pass-000'); } catch (e) { m = e.message; } Storage.prototype.setItem = real; Store.addRow('health', { date: '2026-12-01', cond: '良い' }); await Store.flush(); return [m, Store.lockOn(), Store.saveFailed()]; });
+    assert.ok(/ロックできませんでした/.test(r[0]), r[0]); assert.equal(r[1], false); assert.equal(r[2], false);
   });
   await c.close();
   ({ c, p } = await open('staff', await browser.newContext({ viewport: { width: 390, height: 800 } }))); await fresh(p);
-  await check('R54: while soft-locked, the phone bottom bar, search palette, dialogs and record search are all unreachable', async () => {
+  await check('while soft-locked, the phone bottom bar, search palette, dialogs and record search are all unreachable', async () => {
     await p.evaluate(() => Store.enableLock('lock-pass-0001'));
     await p.evaluate(() => { Store.addRow('supportRecords', { person: 'DEMO-U777', observed: '検索で見えてはいけない記録' }); Storage.prototype.setItem = function () { throw new Error('quota'); }; Store.addRow('supportRecords', { observed: 'x' }); });
     await p.evaluate(() => location.hash = '#settings'); await p.waitForTimeout(120);
@@ -199,7 +215,7 @@ module.exports = async function (browser, root) {
     assert.ok(await p.evaluate(() => Pickup.find('DEMO-U777', 'all').length) >= 1, 'search works again after unlock');
   });
   await c.close();
-  await check('R55: a stray backup file in dist stops packaging (single and GitHub ZIPs alike)', async () => {
+  await check('a stray backup file in dist stops packaging (single and GitHub ZIPs alike)', async () => {
     const cp = require('child_process'), f = path.join(root, 'dist', 'komorebi-desk_full_DEMO.json');
     fs.writeFileSync(f, JSON.stringify({ settings: {}, collections: { ledger: [{ memo: 'DEMO' }] } }));
     try { const r = cp.spawnSync(process.execPath, [path.join(root, 'tools', 'package.cjs')], { encoding: 'utf8' }); assert.notEqual(r.status, 0); assert.ok(/Unexpected file\(s\) in dist/.test(r.stderr), r.stderr.slice(0, 300)); }

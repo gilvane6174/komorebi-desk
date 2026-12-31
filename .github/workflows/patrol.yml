@@ -1,0 +1,26 @@
+# 公開中のサイトの見回り（1日1回）。読むだけで、リポジトリにもサイトにも書き込まない。開くのは自分のサイトだけ
+# main から作り直したものと、公開中のものが同じかを1つずつ見比べる。違うとき・毎週の公開が止まっているときに失敗になり、GitHubの知らせで気づける
+name: patrol
+on:
+  schedule:
+    - cron: '52 21 * * *' # 毎日 6:52（日本時間）
+  workflow_dispatch:
+permissions: {}
+concurrency:
+  group: patrol
+  cancel-in-progress: false
+jobs:
+  patrol:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0 # 公開した版が main の中にあるかを確かめるため
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+      - run: node tools/patrol.cjs

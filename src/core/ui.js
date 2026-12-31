@@ -5,7 +5,7 @@
 (function (root) {
   'use strict';
   var doc = root.document;
-  var SAFE_ATTR = /^(spellcheck|class|id|role|title|type|value|min|max|step|placeholder|for|href|src|target|rel|colspan|scope|tabindex|hidden|lang|rows|disabled|autocomplete|autocapitalize|accept|download|maxlength|inputmode|aria-[a-z-]+|data-[a-z-]+)$/;
+  var SAFE_ATTR = /^(spellcheck|class|id|role|title|type|value|min|max|step|placeholder|for|href|src|alt|target|rel|colspan|scope|tabindex|hidden|lang|rows|disabled|autocomplete|autocapitalize|accept|download|maxlength|inputmode|aria-[a-z-]+|data-[a-z-]+)$/;
 
   function h(tag, attrs) {
     var el = doc.createElement(tag);
@@ -18,7 +18,7 @@
       if (k === 'checked' || k === 'selected') { el[k] = !!v; return; }
       if (!SAFE_ATTR.test(k)) return;
       if (k === 'src' && !/^data:image\/(jpeg|png|webp);base64,[A-Za-z0-9+/=]+$/.test(String(v))) return;
-      if (k === 'href' && !/^(https:\/\/|#)/i.test(String(v)) && String(v)!=='?demo=20#shift') return;
+      if (k === 'href' && !/^(https:\/\/|#)/i.test(String(v)) && String(v)!=='?demo=20#shift' && !/^komorebi-[a-z]{2,20}\.html$/.test(String(v))) return;
       el.setAttribute(k, v === true ? '' : String(v));
     });
     for (var i = 2; i < arguments.length; i++) append(el, arguments[i]);
@@ -39,6 +39,8 @@
   // action: { label: '元に戻す', fn: function () {} } を渡すと、通知の中にボタンを出す
   function toast(msg, action) {
     var t = doc.getElementById('toast');
+    // 保存に失敗しているときは、「しました」だけの通知にしない
+    if (root.Store && root.Store.saveFailed && root.Store.saveFailed() && /ました|オンに/.test(msg) && !/保存でき|できません|外していません/.test(msg)) msg += '（まだこの端末に保存できていません。上の警告を確認してください）';
     clear(t); t.appendChild(doc.createTextNode(msg));
     if (action && action.fn) t.appendChild(h('button', { type: 'button', class: 'toast-action', on: { click: function () { t.hidden = true; action.fn(); } } }, action.label || '元に戻す'));
     t.hidden = false; t.classList.remove('pop'); void t.offsetWidth; t.classList.add('pop');
@@ -53,16 +55,24 @@
       var titleId='dlg-title-'+(++dialogSeq);
       var dlg = h('dialog', { class: 'dlg' + (opts.cls ? ' ' + opts.cls : ''), 'aria-labelledby': titleId });
       var done = false, opener = doc.activeElement;
-      function close(v) { if (done) return; done = true; try { dlg.close(); } catch (e) { /* 閉じ済み */ } dlg.remove(); if(opener && opener.isConnected)opener.focus(); resolve(v); }
-      dlg.appendChild(h('h2', { id: titleId }, title));
+      function close(v) { if (done) return; done = true; try { dlg.close(); } catch (e) { /* 閉じ済み */ } dlg.remove(); if(opener && opener.isConnected)opener.focus({ preventScroll: true }); resolve(v); }
+      dlg.appendChild(h('div', { class: 'dlg-head' }, h('h2', { id: titleId }, title), h('button', { type: 'button', class: 'dlg-x', 'aria-label': 'この窓を消す', on: { click: function () { dlg.dispatchEvent(new root.Event('cancel', { cancelable: true })); } } }, '×')));
       dlg.appendChild(h('div', { class: 'dlg-body' }, body));
       dlg.appendChild(h('div', { class: 'btn-row dlg-btns' }, (buttons || [{ label: 'OK', value: true }]).map(function (b) {
         return h('button', { type: 'button', class: 'btn ' + (b.tone || ''), on: { click: function () { close(b.value); } } }, b.label);
       })));
-      dlg.addEventListener('cancel', function (e) { e.preventDefault(); close(null); });
+      // 書きかけがあるときのEscは、1回目で知らせ、2回目で閉じる（入力するとすぐ保存される画面と検索は除く）
+      var touched = false, warned = null;
+      if (!/form-dlg|palette/.test(opts.cls || '')) dlg.addEventListener('input', function (e) { if (/^(textarea|input)$/i.test(e.target.tagName) && !/^(checkbox|radio|file|password|search)$/.test(e.target.type)) { touched = true; if (warned) { warned.remove(); warned = null; } } });
+      dlg.addEventListener('cancel', function (e) {
+        e.preventDefault();
+        if (touched && !warned) { warned = h('p', { class: 'warn small', role: 'alert' }, '書きかけの内容は、まだ保存していません。もう一度×かEscを押すと、保存せずに閉じます。'); dlg.appendChild(warned); return; }
+        close(null);
+      });
       doc.body.appendChild(dlg);
       if (dlg.showModal) dlg.showModal(); else dlg.setAttribute('open', '');
-      var first = opts.focus || dlg.querySelector('.dlg-btns .btn'); if (first) first.focus();
+      var first = opts.focus || dlg.querySelector('.dlg-btns .btn'); if (first) first.focus({ preventScroll: true });
+      dlg.scrollTop = 0; var inner = dlg.querySelector('.dlg-body'); if (inner) inner.scrollTop = 0;
       if (opts.onOpen) opts.onOpen(dlg, close);
     });
   }
@@ -116,7 +126,7 @@
       var sel = h('select', { 'aria-label': label, on: { change: function (e) { save(e.target.value); } } });
       var opts = f.options.slice();
       if (v && opts.indexOf(v) < 0) opts.push(v);
-      opts.forEach(function (o) { sel.appendChild(h('option', { value: o, selected: o === v }, o === '' ? '—' : o)); });
+      opts.forEach(function (o) { sel.appendChild(h('option', { value: o, selected: o === v }, f.optLabel ? f.optLabel(o) : o === '' ? '—' : kanaOn() && root.Power ? root.Power.kana(o) : o)); });
       return sel;
     }
     if(f.type==='image') {
@@ -128,7 +138,7 @@
         var fr=new FileReader();fr.onload=function(){var im=new Image();im.onload=function(){
           var scale=Math.min(1,640/Math.max(im.width,im.height));var can=doc.createElement('canvas');can.width=Math.max(1,Math.round(im.width*scale));can.height=Math.max(1,Math.round(im.height*scale));var ctx=can.getContext('2d');ctx.drawImage(im,0,0,can.width,can.height);
           var data=can.toDataURL('image/jpeg',0.48);if(data.length>120000){toast('画像の保存上限を超えました。もう少し小さい写真にしてください');return;}
-          selected=data;save(data);draw();toast('写真を圧縮して記録に保存しました。バックアップも忘れずに');
+          selected=data;save(data);draw();toast(root.Store.saveFailed() ? '保存できていません。上の警告を確認してください' : '写真を圧縮して記録に保存しました。バックアップも忘れずに');
         };im.onerror=function(){toast('画像を読み取れませんでした')};im.src=String(fr.result);};fr.readAsDataURL(file);
       }}});
       draw();return h('div',null,preview,inp,h('button',{type:'button',class:'btn small ghost',on:{click:function(e){e.preventDefault();e.stopPropagation();selected='';save('');draw();}}},'写真を外す'),h('small',{class:'muted'},'写真は端末内の記録に保存。機微情報を含むためロックと暗号化バックアップを推奨。1画像最大約90KB。'));
@@ -148,7 +158,7 @@
   function csvOf(key, list, extra) {
     var def = root.Store.def(key);
     var head = def.fields.map(function (f) { return f.label; }).concat((extra || []).map(function (c) { return c.label; }));
-    var rows = list.map(function (r) { return def.fields.map(function (f) { return f.type === 'check' ? (r[f.k] ? '✓' : '') : f.type === 'image' ? (r[f.k] ? '写真あり' : '') : r[f.k]; }).concat((extra || []).map(function (c) { var x = c.value(r); return typeof x === 'object' ? '' : x; })); });
+    var rows = list.map(function (r) { return def.fields.map(function (f) { return f.type === 'check' ? (r[f.k] ? '✓' : '') : f.type === 'image' ? (r[f.k] ? '写真あり' : '') : f.optLabel && r[f.k] ? f.optLabel(r[f.k]) : r[f.k]; }).concat((extra || []).map(function (c) { var x = c.value(r); return typeof x === 'object' ? '' : x; })); });
     return root.Calc.toCSV([head].concat(rows));
   }
   var queries = Object.create(null), modes = Object.create(null);
@@ -164,6 +174,7 @@
     if (f.type === 'image') return v ? '写真あり' : '';
     if (f.type === 'yen') return root.Calc.yen(v);
     if (f.type === 'date') return fmtDate(v);
+    if (f.optLabel) return f.optLabel(v);
     if (f.type === 'month') return String(v).slice(0, 4) + '年' + Number(String(v).slice(5, 7)) + '月';
     if (f.type === 'textarea') { var s = String(v).replace(/\s+/g, ' '); return s.length > 60 ? s.slice(0, 60) + '…' : s; }
     return String(v);
@@ -182,14 +193,14 @@
   function fromTemplate(key, t) {
     var data; try { data = JSON.parse(t.data || '{}'); } catch (e) { data = {}; }
     if (!data || typeof data !== 'object' || Array.isArray(data)) data = {};
-    var clean = {}; root.Store.def(key).fields.forEach(function (f) { if (f.k in data) clean[f.k] = data[f.k]; if (f.type === 'date' && f.k === 'date') clean[f.k] = root.Calc.today(); });
+    var clean = {}; root.Store.def(key).fields.forEach(function (f) { if (f.k in data) clean[f.k] = f.rate ? root.VAT.carry(data[f.k], '0000-01-01', root.Calc.today(), data.account) : data[f.k]; if (f.type === 'date' && f.k === 'date') clean[f.k] = root.Calc.today(); });
     return clean;
   }
-  function copyOf(def, row) { var o = {}; def.fields.forEach(function (f) { o[f.k] = row[f.k]; if (f.type === 'date' && f.k === 'date') o[f.k] = root.Calc.today(); if (f.type === 'check') o[f.k] = false; }); return o; }
+  function copyOf(def, row) { var o = {}; def.fields.forEach(function (f) { o[f.k] = row[f.k]; if (f.type === 'date' && f.k === 'date') o[f.k] = root.Calc.today(); if (f.type === 'check') o[f.k] = false; if (f.rate) o[f.k] = root.VAT.carry(row[f.k], row.date, root.Calc.today(), row.account); }); return o; }
   // 1行の編集フォーム（入力するとすぐ保存。閉じると一覧に戻る）
   function openForm(key, row, opts) {
     opts = opts || {};
-    var S = root.Store, def = S.def(key), first = null, body = h('div', { class: 'row-form' });
+    var S = root.Store, def = S.def(key), first = null, body = h('div', { class: 'row-form' }), before = JSON.stringify(row);
     def.fields.forEach(function (f) {
       var t = hint(f), ctl = inputFor(key, row, f);
       if (!first && f.type !== 'check') first = ctl;
@@ -207,7 +218,11 @@
       if (v === 'copy') { var r = S.addRow(key, copyOf(def, row)); toast('複製しました', undoAction()); root.App.render(); return openForm(key, r, opts); }
       if (v === 'tpl') return saveTemplate(key, row).then(function () { root.App.render(); });
       if (v === 'del') return confirmDanger('この行を削除しますか？', '削除した直後なら「元に戻す」で戻せます。', '削除する').then(function (ok) { if (ok) { S.deleteRow(key, row._id); toast('削除しました', undoAction()); } else root.App.render(); });
+      // 「＋ 追加」のあと何も入れずに閉じたら、空の行を残さない（知らせの「残す」で戻せる）
+      if (opts.dropIfUntouched) { var now = S.rows(key).filter(function (x) { return x._id === row._id; })[0]; if (now && JSON.stringify(now) === before) { S.deleteRow(key, row._id); root.App.render(); var back1 = undoAction(); if (back1) back1.label = k('残す', 'のこす'); toast(k('何も入れなかったので、足した行は消しました', 'なにも かかなかったので、けしました'), back1); return; } }
       root.App.render();
+      // 描き直したあとも、開いていた行に戻す（キーボードや読み上げで場所を見失わないように）
+      var back = doc.querySelector('#record-' + key + ' .row-open[data-row="' + row._id + '"]'); if (back) back.focus({ preventScroll: true });
     });
   }
   function saveTemplate(key, row) {
@@ -215,7 +230,8 @@
     return ask('ひな形に保存', h('div', null, h('p', null, 'この行の内容を「よく使う入力」として保存します。次からは「ひな形から追加」で同じ内容の行を作れます。'), name), [{ label: 'やめる', value: false, tone: 'ghost' }, { label: '保存', value: true }], { focus: name }).then(function (ok) {
       if (!ok) return;
       var def = root.Store.def(key), data = {}; def.fields.forEach(function (f) { if (f.type !== 'check' && row[f.k] !== '' && row[f.k] !== undefined) data[f.k] = row[f.k]; });
-      root.Store.addRow('rowTemplates', { table: key, name: name.value.trim() || rowTitle(def, row), data: JSON.stringify(data).slice(0, 5000) });
+      var text = JSON.stringify(data); if (text.length > 5000) { toast('内容が長すぎるので、ひな形にできません（全部で5000文字まで）。長いメモを短くしてから、もう一度どうぞ'); return; }
+      root.Store.addRow('rowTemplates', { table: key, name: name.value.trim() || rowTitle(def, row), data: text });
       toast('ひな形に保存しました');
     });
   }
@@ -250,7 +266,7 @@
       var cells = fields.map(function (f, i) {
         var t = hint(f), v = display(f, row[f.k]);
         var td = h('td', { class: 't-' + (f.type || 'text') + (v === '' ? ' is-empty' : ''), 'data-label': lbl(f) + (t ? '（' + t + '）' : '') });
-        if (i === 0) td.appendChild(h('button', { type: 'button', class: 'row-open', 'aria-label': rowTitle(def, row) + 'を開いて編集' }, v === '' ? '—' : v));
+        if (i === 0) td.appendChild(h('button', { type: 'button', class: 'row-open', 'data-row': row._id, 'aria-label': rowTitle(def, row) + 'を開いて編集' }, v === '' ? '—' : v));
         else if (f.type === 'check') td.appendChild(row[f.k] ? h('span', { class: 'tick' }, '✓', h('span', { class: 'sr' }, '済')) : h('span', { class: 'sr' }, 'まだ'));
         else td.appendChild(doc.createTextNode(v));
         return td;
@@ -268,9 +284,9 @@
       h('span', { class: 'muted small', role: 'status' }, list.length + '件／対象' + total + '件'));
     function addNew(values) {
       queries[key] = ''; limits[key] = 40;
-      var r = S.addRow(key, values || (opts.newRow ? opts.newRow() : {}));
+      var fresh = !values, r; try { r = S.addRow(key, values || (opts.newRow ? opts.newRow() : {})); } catch (e) { toast(e.message); return; }
       if (grid) { toast('行を追加しました', undoAction()); return; }
-      openForm(key, r, { extraCols: extra, rowActions: acts, isNew: true });
+      openForm(key, r, { extraCols: extra, rowActions: acts, isNew: true, dropIfUntouched: fresh });
     }
     var tpls = templatesOf(key);
     var tplSel = tpls.length ? h('select', { class: 'tpl-select', 'aria-label': 'ひな形から追加', on: { change: function (e) { var t = tpls.filter(function (x) { return x._id === e.target.value; })[0]; e.target.value = ''; if (t) addNew(Object.assign(opts.newRow ? opts.newRow() : {}, fromTemplate(key, t))); } } },
@@ -278,7 +294,7 @@
     var tools = h('div', { class: 'btn-row tight' },
       h('button', { type: 'button', class: 'btn small', on: { click: function () { addNew(); } } }, '＋ 追加'), tplSel,
       h('button', { type: 'button', class: 'btn small ghost', 'aria-pressed': grid ? 'true' : 'false', title: '表の中で直接まとめて編集する', on: { click: function () { modes[key] = grid ? 'list' : 'grid'; root.App.render(); } } }, grid ? '一覧に戻す' : 'まとめて編集'),
-      h('button', { type: 'button', class: 'btn small ghost', disabled: !list.length, on: { click: function () { ask('絞込結果を印刷しますか', h('p', null, list.length + '件中、先頭' + Math.min(200, list.length) + '件を印刷します。画面の全項目が含まれるため、共有・置き忘れに注意してください。全件はCSVで保存できます。'), [{ label: '中止', value: false, tone: 'ghost' }, { label: '内容を確認して印刷', value: true }]).then(function (ok) { if (!ok) return; var content = h('div', null, h('h1', null, def.title), h('p', null, '作成日：' + root.Calc.today() + '／絞込：' + (q || 'なし') + '／' + Math.min(200, list.length) + '件'), miniTable(def.fields.map(function (f) { return f.label; }), list.slice(0, 200).map(function (r) { return def.fields.map(function (f) { return f.type === 'check' ? (r[f.k] ? '確認済' : '未確認') : f.type === 'image' ? (r[f.k] ? '写真あり（個別帳票へ）' : '') : String(r[f.k] === undefined ? '' : r[f.k]); }); }))); printDoc(content); }); } } }, '印刷'),
+      h('button', { type: 'button', class: 'btn small ghost', disabled: !list.length, on: { click: function () { ask('絞込結果を印刷しますか', h('p', null, list.length + '件中、先頭' + Math.min(200, list.length) + '件を印刷します。画面の全項目が含まれるため、共有・置き忘れに注意してください。全件はCSVで保存できます。'), [{ label: '中止', value: false, tone: 'ghost' }, { label: '内容を確認して印刷', value: true }]).then(function (ok) { if (!ok) return; var out = list.slice(0, 200), tbl = printTable(def, out), content = h('div', { class: 'list-print' + (tbl.classList.contains('many') ? ' wide-print' : '') }, h('h1', null, k(def.title, def.kanaTitle)), h('p', null, k('作成日：', 'つくった ひ：') + root.Calc.today() + '／' + k('絞込：', 'さがした ことば：') + (q || k('なし', 'なし')) + '／' + out.length + k('件', 'こ')), tbl); printDoc(content); }); } } }, '印刷'),
       h('button', { type: 'button', class: 'btn small ghost', title: '表計算ソフトで開けるCSVを保存', on: { click: function () {
         saveFile((opts.csvName || key) + '_' + stamp() + '.csv', csvOf(key, list, extra), 'text/csv').then(function (ok) { if (ok) toast(ok === true ? 'CSVを保存しました' : 'CSVのダウンロードを開始しました（保存先はブラウザで確認）'); });
       } } }, 'CSV'));
@@ -311,12 +327,40 @@
       h('tbody', null, rows.map(function (r) { return h('tr', null, r.map(function (c, i) { return h('td', { class: numCols.indexOf(i) >= 0 ? 'num' : '' }, c); })); }))));
   }
 
+  // 印刷用の表：日付・時刻・番号は途中で折らず、列が多い表は横向きの紙にする。空の列は省く。ひらがな表示なら、見出しと選択肢もひらがなで刷る
+  function printTable(def, rows) {
+    var P = root.Power, kana = kanaOn() && P ? P.kana : function (x) { return x; };
+    var fields = def.fields.filter(function (f) { return rows.some(function (r) { return r[f.k] !== '' && r[f.k] !== undefined && r[f.k] !== null && r[f.k] !== false; }); });
+    function tight(f) { return (f.type === 'select' && rows.every(function (r) { return String(r[f.k] || '').length <= 8; })) || /^(date|month|time|number|yen|pct|check)$/.test(f.type) || rows.every(function (r) { return /^[\x21-\x7e]{0,14}$/.test(String(r[f.k] === undefined || r[f.k] === null ? '' : r[f.k])); }); }
+    var keep = fields.map(tight);
+    function text(f, r) {
+      var v = r[f.k];
+      if (f.type === 'check') return v ? k('済', '○') : '';
+      if (f.type === 'image') return v ? '写真あり（個別帳票へ）' : '';
+      if (v === undefined || v === null) return '';
+      if (f.type === 'yen' && v !== '') return root.Calc.yen(v);
+      return f.type === 'select' ? kana(f.optLabel && v ? f.optLabel(v) : String(v)) : String(v);
+    }
+    return h('table', { class: 'print-table' + (fields.length >= 8 ? ' many' : '') },
+      h('thead', null, h('tr', null, fields.map(function (f, i) { return h('th', { scope: 'col', class: keep[i] ? 'tight' : null }, lbl(f)); }))),
+      h('tbody', null, rows.map(function (r) { return h('tr', null, fields.map(function (f, i) { return h('td', { class: keep[i] ? 'tight' : null }, text(f, r)); })); })));
+  }
   // 印刷（請求書・記録票など）。中身は要素で受け取る
+  var printTimer = 0, printDone = null;
+  // 書きかけの文字がある間は、画面を描き直さない
+  function typing() {
+    var main = doc.getElementById('main'); if (!main) return false;
+    return Array.prototype.some.call(main.querySelectorAll('textarea,input[type=text],input[type=search]'), function (el) { return !!el.value; });
+  }
   function printDoc(el) {
+    if (printDone) printDone();
     var area = doc.getElementById('print-area'); clear(area); area.appendChild(el);
     doc.body.classList.add('printing');
+    // 紙面ができる前に消さないよう、印刷が終わった合図を待つ。合図のない端末のために、長めの時間でも片づける
+    clearTimeout(printTimer);
+    function done() { printDone = null; root.removeEventListener('afterprint', done); clearTimeout(printTimer); doc.body.classList.remove('printing'); clear(area); }
+    printDone = done; root.addEventListener('afterprint', done); printTimer = setTimeout(done, 600000);
     root.print();
-    setTimeout(function () { doc.body.classList.remove('printing'); clear(area); }, 600);
   }
 
   // 文章をコピーする（クリップボードが使えないときは選んでコピーできる画面を出す）。送信はしない
@@ -327,6 +371,6 @@
   }
   // ひな形の {名前} などを置き換える
   function fillTemplate(tpl, values) { return String(tpl || '').replace(/\{([^{}]{1,20})\}/g, function (all, k) { return values[k] !== undefined && values[k] !== null ? String(values[k]) : all; }); }
-  root.UI = { copyText: copyText, fillTemplate: fillTemplate, k: k, kanaOn: kanaOn, h: h, clear: clear, extLink: extLink, toast: toast, ask: ask, confirmDanger: confirmDanger, card: card, stat: stat, badge: badge, empty: empty,
-    table: table, openForm: openForm, display: display, fmtDate: fmtDate, bars: bars, miniTable: miniTable, printDoc: printDoc, saveFile: saveFile, downloadFile: downloadFile, stamp: stamp, csvOf: csvOf };
+  root.UI = { typing: typing, copyText: copyText, fillTemplate: fillTemplate, k: k, kanaOn: kanaOn, h: h, clear: clear, extLink: extLink, toast: toast, ask: ask, confirmDanger: confirmDanger, card: card, stat: stat, badge: badge, empty: empty,
+    table: table, openForm: openForm, display: display, fmtDate: fmtDate, bars: bars, miniTable: miniTable, printTable: printTable, printDoc: printDoc, saveFile: saveFile, downloadFile: downloadFile, stamp: stamp, csvOf: csvOf };
 })(this);

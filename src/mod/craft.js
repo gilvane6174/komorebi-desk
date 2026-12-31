@@ -1,5 +1,5 @@
 /*
- * こもれびデスク — 受注制作・材料（ハンドメイド作家・受注制作）v2.8
+ * こもれびデスク — 受注制作・材料（ハンドメイド作家・受注制作）
  * 注文の進捗と原価、材料の残量と単価、作品のレシピ（材料×数量）から原価を自動計算、
  * 販売先ごとの手数料・送料を引いた利益と、目標の利益を残すための最低価格。配送先はここに保存しない。外部通信なし。サンプルはすべて架空。
  */
@@ -14,6 +14,10 @@
     var mc = matCost(), lines = St.rows('craftRecipes').filter(function (r) { return r.product === product; });
     return { cost: Math.round(lines.reduce(function (a, r) { return a + num(r.qty) * (mc[r.material] || 0); }, 0)), lines: lines.length, missing: lines.filter(function (r) { return !(r.material in mc) || !mc[r.material]; }).length };
   }
+  function missingOf(r) { if (r.material !== '' && r.material !== undefined) return 0; var p = St.rows('craftProducts').filter(function (x) { return x.code && (x.code === r.product || x.item === r.item); })[0]; return p ? recipeCost(p.code).missing : 0; }
+  function recipeOf(r) { var p = St.rows('craftProducts').filter(function (x) { return x.code && (x.code === r.product || x.item === r.item); })[0], rc = p && recipeCost(p.code); return rc && rc.lines ? rc.cost * (num(r.qty) || 1) : null; }
+  // 材料費が空の注文は、レシピから出した額で差額を計算する
+  function materialOf(r) { return r.material === '' || r.material === undefined ? recipeOf(r) || 0 : num(r.material); }
   function laborCost(p) { return Math.round(num(p.laborMin) / 60 * num(cs().hourly)); }
   // 販売先ごとの利益（価格−手数料−固定手数料−送料−材料費）と、目標利益を残す最低価格
   function profitTable(p) {
@@ -25,7 +29,7 @@
     });
   }
   R.register({
-    id: 'craft', title: '受注制作・材料', icon: '材', order: 19,
+    id: 'craft', title: '受注制作・材料', order: 19,
     lead: 'ハンドメイド作家・受注制作向け。注文ごとの進捗と原価、材料の残量、作品の原価と販売先ごとの利益を整理します。配送先はここに保存しません。',
     defaults: { hourly: 1000, targetMargin: 20 },
     cards: function (m) {
@@ -46,15 +50,15 @@
       ];
     },
     summary: function (m) {
-      var orders = St.rows('craftOrders').filter(function (r) { return A().inMonth(r.date, m) && r.status !== '取消'; }), margin = orders.reduce(function (n, r) { return n + num(r.price) - num(r.material) - num(r.fee) - num(r.shipping); }, 0),
+      var orders = St.rows('craftOrders').filter(function (r) { return A().inMonth(r.date, m) && r.status !== '取消'; }), margin = orders.reduce(function (n, r) { return n + num(r.price) - materialOf(r) - num(r.fee) - num(r.shipping); }, 0),
         low = St.rows('craftMaterials').filter(function (r) { return num(r.bought) - num(r.used) <= num(r.reorder); });
       return U.miniTable(['受注件数', '受注額から入力費用を引いた額', '材料の補充候補'], [[orders.length, yen(margin), low.length + '種類']]);
     },
     tables: [
       { key: 'craftOrders', title: '受注・原価・発送確認', desc: '金額は注文1件の総額を入力。材料費が空なら、作品コードのレシピから自動で出します（右の列）。人件費・設備費・税は含みません。',
         sort: function (a, b) { return String(b.date).localeCompare(String(a.date)); },
-        extraCols: [{ label: '材料費（レシピ）', value: function (r) { var p = St.rows('craftProducts').filter(function (x) { return x.code && (x.code === r.product || x.item === r.item); })[0]; if (!p) return '—'; var rc = recipeCost(p.code); return rc.lines ? yen(rc.cost * (num(r.qty) || 1)) : '—'; } },
-          { label: '差額の目安', value: function (r) { return yen(num(r.price) - num(r.material) - num(r.fee) - num(r.shipping)); } }],
+        extraCols: [{ label: '材料費（レシピ）', value: function (r) { var c = recipeOf(r); return c === null ? '—' : yen(c); } },
+          { label: '差額の目安', value: function (r) { return yen(num(r.price) - materialOf(r) - num(r.fee) - num(r.shipping)) + (missingOf(r) ? '（材料の単価なし）' : ''); } }],
         fields: [date(), f('code', '注文ID'), f('product', '作品コード'), f('item', '作品'), f('qty', '数量', 'number'), f('channel', '販売先'), f('price', '受注総額', 'yen'), f('material', '材料費総額', 'yen'), f('fee', '販売手数料', 'yen'), f('shipping', '負担送料', 'yen'),
           f('status', '工程', 'select', ['受付', '制作中', '検品', '発送済', '取消']), f('due', '納期・発送期限', 'date'), f('done', '対応完了', 'check'), note()] },
       { key: 'craftProducts', title: '作品（商品）', desc: '作品コードごとの価格と作業時間。レシピと販売先から原価と利益を出します。',

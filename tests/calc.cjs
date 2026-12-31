@@ -2,6 +2,7 @@ const assert=require('assert/strict'),C=require('../src/core/calc.js');let n=0;f
 test('year-specific basic deductions',()=>{assert.equal(C.basicDeduction(1320000,2025),950000);assert.equal(C.basicDeduction(1320001,2025),880000);assert.equal(C.basicDeduction(4890000,2026),1040000);assert.equal(C.basicDeduction(4890001,2026),670000);assert.equal(C.basicDeduction(6550001,2026),620000);assert.equal(C.basicDeduction(25000001,2026),0);});
 test('salary 2026 bracket',()=>{assert.equal(C.salaryDeduction(2000000,2026),740000);assert.equal(C.salaryDeduction(2200000,2026),740000);assert.equal(C.salaryDeduction(2000000,2025),680000);});
 test('zero business ratio stays zero',()=>assert.equal(C.depreciation({cost:160000,acquired:'2026-01-01',life:4,businessRatio:0},2026).expense,0));
+test('elder disability basic pension and long useful life',()=>{assert.equal(C.disabilityPension({grade:2,bornElder:true},C.DEFAULT_RATES).basic,844900);assert.equal(C.disabilityPension({grade:1,bornElder:true},C.DEFAULT_RATES).basic,1056125);assert.equal(C.depreciation({cost:1000000,acquired:'2026-01-01',life:25,method:'定額法',ratio:100},2026).amount,40000);});
 test('depreciation residual',()=>{let a={cost:160000,acquired:'2026-01-01',life:4,businessRatio:100};assert.equal(C.depreciation(a,2026).expense,40000);assert.equal(C.depreciation(a,2029).bookEnd,1);assert.equal(C.depreciation(a,2030).expense,0);});
 test('withholding threshold',()=>{assert.equal(C.withholding(1000000),102100);assert.equal(C.withholding(1100000),122520);assert.equal(C.withholding(-1),0);});
 test('time overnight and break',()=>{assert.equal(C.workMinutes('23:00','02:00',30),150);assert.equal(C.workMinutes('bad','02:00',30),0);});
@@ -9,6 +10,15 @@ test('CSV formula and whitespace defenses',()=>{for(const x of ['=HYPERLINK("x")
 test('official domains exact boundary',()=>{assert.ok(C.isOfficialUrl('https://www.nta.go.jp/x'));assert.ok(!C.isOfficialUrl('https://nta.go.jp.evil.test/x'));assert.ok(!C.isOfficialUrl('javascript:alert(1)'));});
 test('dates and fiscal boundary',()=>{assert.equal(C.addMonths('2026-01-31',1),'2026-02-28');assert.equal(C.fiscalYear('2026-03-31'),2025);assert.equal(C.fiscalYear('2026-04-01'),2026);});
 test('medical deduction cannot exceed net',()=>{assert.equal(C.medicalDeduction(100000,0,-100000),100000);assert.equal(C.medicalDeduction(100000,200000,1000000),0);});
+test('VAT periods and NTA examples',()=>{
+  assert.deepEqual(C.VAT_PERIODS.map(p=>[p.from,p.std,p.food,p.other]),[['0000-01-01',10,8,8],['2027-04-01',10,1,8],['2029-04-01',10,8,8]]);
+  // 国税庁Q&A 問3-6の例：飲食料品（1%）2,000万円・雑貨300万円（小売80%）・店内飲食100万円（60%）。税抜の金額なので税込に直して渡す。雑貨だけなら 30万円×20%＝6万円
+  assert.equal(C.vatDue('simple',[{rate:1,gross:20200000,special:true},{rate:10,gross:3300000}],{kind:2}),60000);assert.equal(C.vatDue('simple',[{rate:1,gross:20200000,special:true},{rate:10,gross:1100000}],{kind:4}),40000);
+  assert.equal(C.vatDue('3wari',[{rate:1,gross:1010000,special:true},{rate:10,gross:1100000}]),30000);assert.equal(C.vatDue('general',[{rate:1,gross:1010000,special:true},{rate:10,gross:1100000}],{inputTax:50000}),60000);
+  assert.equal(C.taxOn(150,1),1);assert.equal(C.taxOn(1000,7.5),75);assert.equal(C.taxOn(12345,8),987);});
+test('KOGAKU 70+',()=>{const f=(...a)=>{const r=C.kogaku70(...a);return [r.limit,r.outLimit,r.outAnnual,r.annualCap];};
+  assert.deepEqual(f('2026-07','d',0,false),[57600,18000,144000,null]);assert.deepEqual(f('2026-08','d',0,false),[61500,22000,216000,530000]);assert.deepEqual(f('2026-08','e',0,false),[25700,11000,96000,290000]);assert.deepEqual(f('2026-08','e',0,true),[24600,11000,96000,290000]);assert.deepEqual(f('2026-08','f',0,true),[15700,8000,null,180000]);
+  assert.deepEqual(f('2026-08','c',1000000,false),[92940,null,null,530000]);assert.deepEqual(f('2027-08','d3',0,false),[69600,28000,216000,530000]);assert.deepEqual(f('2027-08','d1',0,true),[34500,22000,216000,410000]);assert.deepEqual(f('2027-08','e',0,false),[25700,13000,96000,290000]);assert.deepEqual(f('2027-08','f',0,false),[15700,8000,null,180000]);assert.equal(C.kogaku70('2027-08','',0,false).choose,true);});
 test('VAT examples',()=>{assert.equal(C.consumptionTax('2wari',1100000,0),20000);assert.equal(C.consumptionTax('3wari',1100000,0),30000);});
 console.log('PASS '+n+' groups');
 
@@ -32,6 +42,6 @@ test('incompatible pair goals remain visible as unmet with no artificial staffin
 test('generation is deterministic with a seeded random source and preserves input',()=>{const b=base();b.together=[rule('A','B')];let before=JSON.stringify(b),r=Shift.generate(b);assert.equal(JSON.stringify(b),before);const c=base();c.together=[rule('A','B')];assert.deepEqual(plain(r),plain(Shift.generate(c)));});
 test('night staff eligibility and day after night remain intact',()=>{const b=base();b.types.push({code:'夜',start:'22:00',end:'08:00',night:true,needWeekday:1,needWeekend:1});b.staff=b.staff.concat(['E','F','G','H'].map(code=>({code,active:true,style:'夜勤専従',allowed:'夜',maxDays:12,weekMax:4,maxNights:12})));b.apart=[rule('E','F','勤務時間が重なる',1)];const r=Shift.generate(b);assert.equal(r.constraintWarnings,0);for(const s of b.staff){const rows=r.rows.filter(x=>x.code===s.code);for(let i=0;i<rows.length-1;i++)if(rows[i].type==='夜')assert.equal(rows[i+1].type,'明');}});
 fs.mkdirSync(path.join(root,'review'),{recursive:true});
-fs.writeFileSync(path.join(root,'review/pair-verification-v0.1.0.json'),JSON.stringify({passed:checks.filter(x=>x.pass).length,failed:checks.filter(x=>!x.pass).length,checks},null,2));console.log(JSON.stringify(checks,null,2));
+fs.mkdirSync(path.join(root,'review'),{recursive:true});fs.writeFileSync(path.join(root,'review/pair-verification.json'),JSON.stringify({passed:checks.filter(x=>x.pass).length,failed:checks.filter(x=>!x.pass).length,checks},null,2));console.log(JSON.stringify(checks,null,2));
 
 })();

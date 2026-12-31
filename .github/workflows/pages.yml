@@ -1,18 +1,22 @@
-# 紹介サイトと12版を GitHub Pages に公開する（手動で実行したときだけ）。
+# 紹介サイトと12版を GitHub Pages に公開する。
+# ・手動で実行したとき：いつでも公開
+# ・毎週月曜の早朝（日本時間）：AI料金の表を確かめ直して公開（中身は main のまま。リポジトリへの書き込みはしない）
 # この公開サイトでビルドした版にだけ、「最新情報に更新」の取得先（このサイトの rates.json）が入る。
 name: publish-site
 on:
   workflow_dispatch:
-permissions:
-  contents: read
-  pages: write
-  id-token: write
+  schedule:
+    - cron: '43 19 * * 0'
+permissions: {}
 concurrency:
   group: pages
   cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -20,7 +24,17 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 22
+      # 混入があるとき・緊急停止の印（ops/PUBLISH-STOP）があるときは、ここで止まり、公開中のサイトは前のまま残る
+      - run: node tools/guard.cjs --publish
+      - run: node tests/guard.cjs
+      - run: node tests/ai-prices.cjs
+      # 公式ページだけを見て金額を確かめる。金額は変えない（違っていたら知らせるだけ）。失敗しても公開は続ける
+      - run: node tools/ai-prices.cjs --update "$RUNNER_TEMP/ai-prices.json"
+        continue-on-error: true
+        timeout-minutes: 3
       - run: node tools/build.cjs
+        env:
+          KOMOREBI_AI_PRICES: ${{ runner.temp }}/ai-prices.json
       - run: node tools/check.cjs
       - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:
@@ -28,9 +42,26 @@ jobs:
   deploy:
     needs: build
     runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - id: deployment
         uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
+  # 公開が終わったあとの確認。ここが失敗しても、公開はもう済んでいる
+  last-update:
+    needs: deploy
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - run: node tools/last-update.cjs

@@ -1,7 +1,7 @@
 /*
- * こもれびデスク — 記録画面の共通部品（v2.8で records.js から分離・整形）
+ * こもれびデスク — 記録画面の共通部品（で records.js から分離・整形）
  * 各画面（src/mod/*.js）は KD.rec.register({...}) で表と画面を登録する。
- *   cfg: { id, title, icon, order, lead, monthPicker, tables:[...], cards: function(month) -> [要素], summary: function(month), sample, defaults, home }
+ *   cfg: { id, title, order, lead, monthPicker, tables:[...], cards: function(month) -> [要素], summary: function(month), sample, defaults, home }
  *   table: { key, title, fields, sensitive, desc, extraCols, rowActions, newRow(month), sort(a,b), filter(row, month), header() }
  * 外部通信・外部依存なし。サンプルは各画面のファイルに置く（実在の人物・事業所は使わない）。
  */
@@ -34,7 +34,7 @@
           St.rows(t.key).forEach(function (r) {
             if (!r.due || r.done) return;
             var days = C.daysUntil(r.due);
-            if (days !== null && days <= 30) pending.push({ d: days, row: [t.title + '：' + (r.title || r.person || r.student || r.code || r.work || r.site || ''), r.due, days < 0 ? U.badge((-days) + '日すぎ', 'bad') : days === 0 ? U.badge('今日', 'warn') : 'あと' + days + '日'] });
+            if (days !== null && days <= 30) pending.push({ d: days, row: [t.title + '：' + (r.title || r.person || r.student || r.code || r.work || r.site || r.place || ''), r.due, days < 0 ? U.badge((-days) + '日すぎ', 'bad') : days === 0 ? U.badge('今日', 'warn') : 'あと' + days + '日'] });
           });
         });
         pending.sort(function (a, b) { return a.d - b.d; });
@@ -59,7 +59,7 @@
       if (cfg.home) return cfg.home();
       return [A.homeCard(cfg.title, { easy: true, action: A.navBtn(cfg.id, '開く') }, A.live(function () { var n = cfg.tables.reduce(function (a, t) { return a + St.rows(t.key).length; }, 0); return U.stat('記録', n + '件'); }))];
     }
-    KD.mod({ id: cfg.id, title: cfg.title, icon: cfg.icon, order: cfg.order, collections: cols, defaults: cfg.defaults || {}, sample: sample, view: view, home: home });
+    KD.mod({ id: cfg.id, title: cfg.title, order: cfg.order, collections: cols, defaults: cfg.defaults || {}, sample: sample, view: view, home: home });
   }
   KD.rec = { f: f, hf: hf, date: date, note: note, id: id, register: register };
 })(this);

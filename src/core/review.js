@@ -1,5 +1,5 @@
 /*
- * こもれびデスク — ふりかえり（今月・1年）v2.8・R45
+ * こもれびデスク — ふりかえり（今月・1年）
  * 記録を「自分に返ってくるもの」にする。体調の良かった日・働いた時間・売上・書いた文字数・通院・できたことなどを1枚にまとめ、
  * 個人情報を含まない画像（集計の数字だけ）として保存できる。連続記録の日数は数えない。記録しなかった日は責めない。外部通信なし。
  */
@@ -38,7 +38,7 @@
     if (KD.defs.serviceJobs) out.push({ k: '終えた訪問', v: jobs.length, u: '件' });
     var sr = rows('supportRecords').filter(function (x) { return inRange(x.date, r.a, r.b); });
     if (KD.defs.supportRecords) out.push({ k: '支援の記録', v: sr.length, u: '件' });
-    var act = rows('facilityActuals').filter(function (x) { return inRange(x.date, r.a, r.b) && x.status === '利用'; });
+    var act = rows('facilityActuals').filter(function (x) { return inRange(x.date, r.a, r.b) && (KD.facility ? KD.facility.came(x) : x.status === '利用'); });
     if (KD.defs.facilityActuals) out.push({ k: 'のべ利用', v: act.length, u: '人日' });
     return { range: r, items: out };
   }
@@ -47,17 +47,22 @@
   function draw(data, hideMoney) {
     var items = data.items.slice(0, 8), W = 1080, H = 1080, cv = doc.createElement('canvas'); cv.width = W; cv.height = H;
     var g = cv.getContext('2d');
-    var bg = g.createLinearGradient(0, 0, W, H); bg.addColorStop(0, '#f5f1e6'); bg.addColorStop(1, '#e3efe5'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
-    for (var i = 0; i < 26; i++) { g.beginPath(); g.fillStyle = 'rgba(255,248,214,' + (0.15 + (i % 5) * 0.05) + ')'; var x = (i * 173) % W, y = (i * 97) % (H * 0.5), r = 40 + (i * 37) % 90; g.arc(x, y, r, 0, Math.PI * 2); g.fill(); }
-    g.fillStyle = '#27493b'; g.font = '700 54px sans-serif'; g.fillText(data.range.label + 'のふりかえり', 80, 150);
-    g.font = '28px sans-serif'; g.fillStyle = '#5b6e63'; g.fillText('こもれびデスク｜記録した分だけの数字です', 80, 205);
+    var serif = '"Yu Mincho","Hiragino Mincho ProN","Noto Serif JP",serif', M = root.KDIcons.MARK, i;
+    var bg = g.createLinearGradient(0, 0, W * .5, H); bg.addColorStop(0, '#14391f'); bg.addColorStop(1, '#06140c'); g.fillStyle = bg; g.fillRect(0, 0, W, H);
+    for (i = 0; i < 4; i++) { g.save(); g.translate(520 + i * 190, -80); g.rotate(.42); var beam = g.createLinearGradient(0, 0, 110, 0); beam.addColorStop(0, 'rgba(233,207,138,0)'); beam.addColorStop(.5, 'rgba(233,207,138,' + (.07 + (i % 2) * .05) + ')'); beam.addColorStop(1, 'rgba(233,207,138,0)'); g.fillStyle = beam; g.fillRect(0, 0, 110, 1500); g.restore(); }
+    for (i = 0; i < 260; i++) { var side = i % 4, near = Math.pow((i * 71 % 97) / 97, 2) * 54, far = (i * 397) % 1080; g.beginPath(); g.fillStyle = i % 5 ? '#e3bd66' : '#a4d9a8'; g.globalAlpha = .2 + (i % 7) * .09; g.arc(side === 0 ? near : side === 1 ? W - near : far, side === 2 ? near * .7 : side === 3 ? H - near * .7 : far, .8 + (i % 6) * .45, 0, Math.PI * 2); g.fill(); }
+    g.globalAlpha = 1; g.strokeStyle = 'rgba(227,189,102,.45)'; g.lineWidth = 2; roundRect(g, 40, 40, W - 80, H - 80, 30); g.stroke();
+    g.save(); g.translate(W - 236, 74); g.scale(1.35, 1.35); g.lineWidth = 2.4; g.lineCap = g.lineJoin = 'round';
+    [[M.line, '#eef5e6'], [M.sun + M.leafGold, '#e3bd66'], [M.leaf, '#a4d9a8']].forEach(function (x) { g.strokeStyle = x[1]; g.stroke(new root.Path2D(x[0])); }); g.restore();
+    g.fillStyle = '#f3f8ee'; g.font = '600 52px ' + serif; g.fillText(data.range.label + 'のふりかえり', 90, 150, 720);
+    g.font = '27px sans-serif'; g.fillStyle = '#c6d8c8'; g.fillText('こもれびデスク｜記録した分だけの数字です', 92, 206);
     items.forEach(function (x, i) {
-      var col = i % 2, row = Math.floor(i / 2), bx = 80 + col * 470, by = 270 + row * 180;
-      g.fillStyle = 'rgba(255,255,255,0.86)'; roundRect(g, bx, by, 440, 150, 22); g.fill();
-      g.fillStyle = '#5b6e63'; g.font = '26px sans-serif'; g.fillText(x.k, bx + 30, by + 52);
-      g.fillStyle = '#1f3d31'; g.font = '700 52px sans-serif'; g.fillText(fmt(x, hideMoney), bx + 30, by + 118);
+      var col = i % 2, row = Math.floor(i / 2), bx = 90 + col * 460, by = 280 + row * 172;
+      g.fillStyle = 'rgba(255,255,255,.07)'; roundRect(g, bx, by, 440, 148, 20); g.fill(); g.strokeStyle = 'rgba(255,255,255,.2)'; g.lineWidth = 1.5; g.stroke();
+      g.fillStyle = '#c6d8c8'; g.font = '26px sans-serif'; g.fillText(x.k, bx + 30, by + 52, 380);
+      g.fillStyle = '#fffdf4'; g.font = '700 50px sans-serif'; g.fillText(fmt(x, hideMoney), bx + 30, by + 116, 380);
     });
-    g.fillStyle = '#6a7a70'; g.font = '24px sans-serif'; g.fillText('記録しなかった日も、ちゃんと過ごした日です。', 80, H - 60);
+    g.fillStyle = '#e3bd66'; g.font = '25px ' + serif; g.fillText('記録しなかった日も、ちゃんと過ごした日です。', 92, H - 74);
     return cv;
   }
   function roundRect(g, x, y, w, hh, r) { g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + hh, r); g.arcTo(x + w, y + hh, x, y + hh, r); g.arcTo(x, y + hh, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
@@ -75,8 +80,8 @@
   }
   function homeCard() {
     var d = collect('month'), top = d.items.filter(function (x) { return !x.money; }).slice(0, 3);
-    return U.card('今月のふりかえり', { cls: 'review-card', action: h('div', { class: 'btn-row tight' }, h('button', { type: 'button', class: 'btn small ghost', on: { click: function () { open('month'); } } }, '開く'), h('button', { type: 'button', class: 'btn small ghost', on: { click: function () { open('year'); } } }, '1年')) },
-      top.length ? h('div', { class: 'stats' }, top.map(function (x) { return U.stat(x.k, fmt(x, false)); })) : U.empty('記録すると、ここに今月の数字が出ます。'));
+    return U.card(App.monthWord() + 'のふりかえり', { cls: 'review-card', action: h('div', { class: 'btn-row tight' }, h('button', { type: 'button', class: 'btn small ghost', on: { click: function () { open('month'); } } }, '開く'), h('button', { type: 'button', class: 'btn small ghost', on: { click: function () { open('year'); } } }, '1年')) },
+      top.length ? h('div', { class: 'stats' }, top.map(function (x) { return U.stat(x.k, fmt(x, false)); })) : U.empty(d.items.length ? '金額の集計は「開く」で見られます。' : '記録すると、ここに数字が出ます。'));
   }
   var prior = App.render;
   App.render = function () {

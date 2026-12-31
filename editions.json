@@ -21,6 +21,7 @@
       "craft",
       "service",
       "creator",
+      "claims",
       "shift"
     ]
   },
@@ -41,6 +42,7 @@
       "staff",
       "custody",
       "medlist",
+      "claims",
       "shift"
     ]
   },
@@ -65,6 +67,7 @@
       "salon",
       "invoice",
       "tax",
+      "claims",
       "shift"
     ]
   },
@@ -73,6 +76,7 @@
     "mods": [
       "shop",
       "tax",
+      "claims",
       "shift"
     ]
   },
@@ -92,6 +96,7 @@
       "invoice",
       "money",
       "tax",
+      "claims",
       "shift"
     ]
   },
@@ -102,6 +107,7 @@
       "make",
       "invoice",
       "tax",
+      "claims",
       "shift"
     ]
   },
@@ -112,6 +118,7 @@
       "invoice",
       "work",
       "tax",
+      "claims",
       "shift"
     ]
   },

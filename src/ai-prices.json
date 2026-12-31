@@ -1,0 +1,35 @@
+{
+  "format": "komorebi-ai-prices-v1",
+  "services": [
+    {
+      "id": "chatgpt", "name": "ChatGPT", "checkedAt": "2026-12-27", "currency": "USD",
+      "plans": [["無料", 0], ["Go", 8], ["Plus", 20], ["Pro 100", 100], ["Pro 200", 200], ["Pro 500", 500]],
+      "limit": "モデルや機能で上限が違う。Proの3つは、週ごとの利用枠の大きさが違う",
+      "official": ["https://chatgpt.com/pricing", "https://help.openai.com/en/articles/9793128-about-chatgpt-pro-tiers"]
+    },
+    {
+      "id": "claude", "name": "Claude", "checkedAt": "2026-12-27", "currency": "USD",
+      "plans": [["無料", 0], ["Pro", 20], ["Max", 100], ["Ultra", 200]],
+      "limit": "5時間ごとと週ごとの利用枠がある（Ultraは確認済みのアカウントなら5時間の枠なし）",
+      "official": ["https://claude.com/pricing"]
+    },
+    {
+      "id": "gemini", "name": "Gemini（Google AI）", "checkedAt": "2026-12-27", "currency": "JPY",
+      "plans": [["無料", 0], ["Plus", 725], ["Pro", 2900], ["Ultra 5x", 14500], ["Ultra 20x", 32000]],
+      "limit": "Ultraの5x・20xは、Proと比べた利用枠の倍率",
+      "official": ["https://one.google.com/intl/ja_jp/about/google-ai-plans/"]
+    },
+    {
+      "id": "grok", "name": "Grok", "checkedAt": "2026-12-27", "currency": "USD",
+      "plans": [["無料", 0], ["Plus", 8], ["Premium", 30], ["Super", 100], ["Ultra", 200]],
+      "limit": "プランごとに使える機能と利用枠が違う",
+      "official": ["https://grok.com/pricing"]
+    },
+    {
+      "id": "perplexity", "name": "Perplexity", "checkedAt": "2026-12-27", "currency": "USD",
+      "plans": [["無料", 0], ["Max", 200]],
+      "limit": "Proもある。Proの金額は公式の申込画面で確認",
+      "official": ["https://www.perplexity.ai/help-center/en/articles/11680686-perplexity-max"]
+    }
+  ]
+}

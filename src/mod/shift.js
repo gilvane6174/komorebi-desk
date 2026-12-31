@@ -1,5 +1,5 @@
 /*
- * こもれびデスク — シフトの作成・調整（v2.8）
+ * こもれびデスク — シフトの作成・調整
  * ・職員ごとの勤務形態メモ（できる勤務・月や週の上限・決まった休み）と、本人からの休み希望・勤務希望
  * ・勤務の種類（早番・日勤・遅番・夜勤など。名前・時間・必要人数は自由に変更）
  * ・ボタン1つで、希望と負担を考えたシフト案を作る（手で固定したところは変えない）
@@ -40,10 +40,12 @@
   function isWeekend(d) { var w = wday(d); return w === 0 || w === 6; }
 
 
-  // 内閣府公表値（確認日2026-10-20）。未収録年を計算で推測しない。
+  // 内閣府公表値（2026〜2027年。確認日2026-12-31）。
   var HOLIDAYS = {
     '2026-01-01':'元日','2026-01-12':'成人の日','2026-02-11':'建国記念の日','2026-02-23':'天皇誕生日','2026-03-20':'春分の日','2026-04-29':'昭和の日','2026-05-03':'憲法記念日','2026-05-04':'みどりの日','2026-05-05':'こどもの日','2026-05-06':'振替休日','2026-07-20':'海の日','2026-08-11':'山の日','2026-09-21':'敬老の日','2026-09-22':'国民の休日','2026-09-23':'秋分の日','2026-10-12':'スポーツの日','2026-11-03':'文化の日','2026-11-23':'勤労感謝の日',
-    '2027-01-01':'元日','2027-01-11':'成人の日','2027-02-11':'建国記念の日','2027-02-23':'天皇誕生日','2027-03-21':'春分の日','2027-03-22':'振替休日','2027-04-29':'昭和の日','2027-05-03':'憲法記念日','2027-05-04':'みどりの日','2027-05-05':'こどもの日','2027-07-19':'海の日','2027-08-11':'山の日','2027-09-20':'敬老の日','2027-09-23':'秋分の日','2027-10-11':'スポーツの日','2027-11-03':'文化の日','2027-11-23':'勤労感謝の日'
+    '2027-01-01':'元日','2027-01-11':'成人の日','2027-02-11':'建国記念の日','2027-02-23':'天皇誕生日','2027-03-21':'春分の日','2027-03-22':'振替休日','2027-04-29':'昭和の日','2027-05-03':'憲法記念日','2027-05-04':'みどりの日','2027-05-05':'こどもの日','2027-07-19':'海の日','2027-08-11':'山の日','2027-09-20':'敬老の日','2027-09-23':'秋分の日','2027-10-11':'スポーツの日','2027-11-03':'文化の日','2027-11-23':'勤労感謝の日',
+    // 2028年は、祝日法で日付が決まっている分をそのまま、春分・秋分の日は天文計算の見込みで入れてある（2027年2月の官報で決まる）
+    '2028-01-01':'元日','2028-01-10':'成人の日','2028-02-11':'建国記念の日','2028-02-23':'天皇誕生日','2028-03-20':'春分の日（見込み）','2028-04-29':'昭和の日','2028-05-03':'憲法記念日','2028-05-04':'みどりの日','2028-05-05':'こどもの日','2028-07-17':'海の日','2028-08-11':'山の日','2028-09-18':'敬老の日','2028-09-22':'秋分の日（見込み）','2028-10-09':'スポーツの日','2028-11-03':'文化の日','2028-11-23':'勤労感謝の日'
   };
   function customHolidays(set) { return list((set || {}).holidayDates).filter(function (d) { return /^\d{4}-\d{2}-\d{2}$/.test(d) && C.addDays(d, 0) === d; }); }
   function holidayName(d, set) { return HOLIDAYS[d] || (customHolidays(set).indexOf(d) >= 0 ? '指定した休日' : ''); }
@@ -64,7 +66,7 @@
   function holidayLabel(m, set) {
     var known = /^(2026|2027)$/.test(m.slice(0,4));
     var labels = daysOf(m).filter(function (d) { return holidayName(d, set); }).map(function (d) { return Number(d.slice(8)) + '日 ' + holidayName(d, set); });
-    return (known ? '祝日データ：2026〜2027年（内閣府・2026-10-20確認）。' : 'この年の国民の祝日は未収録です。公式情報を確認し「追加する休日」に日付を入れてください。') + (labels.length ? ' 今月：' + labels.join('／') : '');
+    return (m.slice(0,4) === '2028' ? '祝日データ：2028年は公表前の見込み（祝日法の日付。春分・秋分の日は2027年2月に決まります）。違うときは「追加する休日」で直せます。' : known ? '祝日データ：2026〜2027年（内閣府・2026-12-31確認）。' : 'この年の国民の祝日は未収録です。公式情報を確認し「追加する休日」に日付を入れてください。') + (labels.length ? ' 今月：' + labels.join('／') : '');
   }
 
   // ================= シフトを作る（純粋な関数。画面と保存から独立していてテストできる） =================
@@ -91,7 +93,7 @@
     function isWork(t) { return t && t !== OFF && t !== PAID && t !== AKE; }
     function at(code, i) { if (i >= 0) { var c = grid[code][days[i]]; return c ? c.type : ''; } var tail = (input.prevTail || {})[code] || []; return tail[tail.length + i] || ''; }
     function consecBefore(code, i) { var n = 0; for (var j = i - 1; j >= i - 14; j--) { var t = at(code, j); if (isWork(t) || t === AKE) n++; else break; } return n; }
-    function weekCount(code, i) { var w = (wday(days[i]) + 6) % 7, n = 0; for (var j = i - w; j < i - w + 7; j++) if (j >= 0 && j < days.length && isWork(at(code, j))) n++; return n; }
+    function weekCount(code, i) { var w = (wday(days[i]) + 6) % 7, n = 0; for (var j = i - w; j < i - w + 7; j++) if (j < days.length && isWork(at(code, j))) n++; return n; }
     function allowed(s, t) { var a = list(s.allowed); if (s.style === '日勤のみ' && t.night) return false; if (s.style === '夜勤専従' && !t.night) return false; return !a.length || a.indexOf(t.code) >= 0; }
     function need(d, t) { return dayNeed(d, t, set, input.needs); }
     staff.forEach(function(s){var prior=typeOf(at(s.code,-1));if(prior&&prior.night&&!grid[s.code][days[0]])put(s.code,days[0],AKE,'auto');days.forEach(function(d,i){var cell=grid[s.code][d],tt=cell&&typeOf(cell.type),next=days[i+1];if(tt&&tt.night&&next&&!grid[s.code][next])put(s.code,next,AKE,'auto');});});
@@ -191,6 +193,8 @@
     var days=daysOf(input.month),types=input.types,by=Object.create(null),max=Math.max(2,num(input.settings&&input.settings.maxConsecutive)||5),allowed=list(s.allowed),n=0,night=0,week=Object.create(null),errors=0;
     function at(i){if(i<0){var tail=(input.prevTail||{})[s.code]||[];return tail[tail.length+i]||'';}return map[days[i]]||'';}
     function ty(code){return types.filter(function(t){return t.code===code;})[0];}
+    // 月初の週は、前の月に働いた日も数える
+    if(days.length){var first=(wday(days[0])+6)%7;for(var b=1;b<=first;b++)if(pairWork(at(-b))){var mk=C.addDays(days[0],-first);week[mk]=(week[mk]||0)+1;}}
     var run=0;for(var p=-14;p<0;p++){var pre=at(p);run=pairWork(pre)||pre===AKE?run+1:0;}
     days.forEach(function(d,i){var code=at(i),t=ty(code),prev=ty(at(i-1));if(pairWork(code)||code===AKE)run++;else run=0;if(run>max)errors++;
       if(prev&&prev.night&&code!==AKE)errors++;
@@ -274,11 +278,11 @@
   // ================= 画面まわり =================
   function staffList() { return St.rows('shiftStaff').filter(function (s) { return s.active !== false && s.code; }); }
   function typeList() { return St.rows('shiftTypes').filter(function (t) { return t.code; }).sort(function (a, b) { return num(a.order) - num(b.order); }); }
-  function planMap(m) { var o = {}; St.rows('shiftPlan').forEach(function (r) { if (A().inMonth(r.date, m)) (o[r.code] = o[r.code] || {})[r.date] = r; }); return o; }
+  function planMap(m) { var o = Object.create(null); St.rows('shiftPlan').forEach(function (r) { if (A().inMonth(r.date, m)) (o[r.code] = o[r.code] || {})[r.date] = r; }); return o; }
   function prevTail(m) {
-    var first = m + '-01', o = {};
-    St.rows('shiftPlan').filter(function (r) { return r.date < first && C.daysUntil(r.date) !== null && r.date >= C.addDays(first, -7); }).sort(function (a, b) { return String(a.date).localeCompare(String(b.date)); })
-      .forEach(function (r) { (o[r.code] = o[r.code] || []).push(r.type); });
+    var first = m + '-01', o = Object.create(null), days = [], i;
+    for (i = 14; i > 0; i--) days.push(C.addDays(first, -i));
+    St.rows('shiftPlan').forEach(function (r) { var k = days.indexOf(r.date); if (k < 0) return; (o[r.code] = o[r.code] || days.map(function () { return ''; }))[k] = r.type; });
     return o;
   }
   function makeFor(m, keepAuto) {
@@ -293,7 +297,7 @@
     var lockedKey = {}; keep.forEach(function (r) { lockedKey[r.date + '|' + r.code] = 1; });
     var add = res.rows.filter(function (r) { return !lockedKey[r.date + '|' + r.code]; });
     if (keep.length + add.length > 5000) throw new Error('シフトの行が多すぎます（1表5000行まで）。古い月をCSVで保存してから消してください。');
-    var map=pairIndex(res.rows),requests=St.rows('shiftRequests').map(function(r){if(!A().inMonth(r.date,m)||r.status!=='受付')return r;var t=(map[r.code]||{})[r.date],ok=r.kind==='有給希望'?t===PAID:r.kind==='この勤務を希望'?t===r.want:t===OFF||t===PAID;return Object.assign({},r,{status:ok?'反映済':'調整中'});});
+    var map=pairIndex(res.rows),requests=St.rows('shiftRequests').map(function(r){if(!A().inMonth(r.date,m)||['受付','反映済','調整中'].indexOf(r.status)<0)return r;var t=(map[r.code]||{})[r.date],ok=r.kind==='有給希望'?t===PAID:r.kind==='この勤務を希望'?t===r.want:t===OFF||t===PAID;return Object.assign({},r,{status:ok?'反映済':'調整中'});});
     St.commitBatch({shiftPlan:keep.concat(add),shiftRequests:requests},'シフト案と希望の結果を反映');
   }
   function generateFlow(m) {
@@ -335,7 +339,7 @@
   }
   function shiftTable(m, forPrint) {
     var days = daysOf(m), pm = planMap(m), rq = reqMap(m), staff = staffList(), types = typeList();
-    var head = h('tr', null, h('th', { scope: 'col', class: 'sticky' }, '職員'), days.map(function (d) { return h('th', { scope: 'col', class: isWeekend(d) || holidayName(d, ss()) ? 'we' : '', title: holidayName(d, ss()) || '' }, Number(d.slice(8)), h('br'), WD[wday(d)], (function(){var n=dayNote(d);return forPrint?null:h('button',{type:'button',class:'btn ghost tiny',title:'この日の共通備考を編集',on:{click:function(){editDayNote(d);}}},n&&n.memo?'備考：'+n.memo:'＋備考');})(), holidayName(d, ss()) ? h('span', { class: 'holiday-mark', 'aria-label': holidayName(d, ss()) }, '祝') : null); }), h('th', { scope: 'col' }, '勤務'), h('th', { scope: 'col' }, '夜勤'), h('th', { scope: 'col' }, '休み'));
+    var head = h('tr', null, h('th', { scope: 'col', class: 'sticky' }, '職員'), days.map(function (d) { return h('th', { scope: 'col', class: isWeekend(d) || holidayName(d, ss()) ? 'we' : '', title: holidayName(d, ss()) || '' }, Number(d.slice(8)), h('br'), WD[wday(d)], (function(){var n=dayNote(d);return forPrint?null:h('button',{type:'button',class:'day-note'+(n&&n.memo?' on':''),title:n&&n.memo?n.memo:'この日の共通備考を書く','aria-label':Number(d.slice(8))+'日の共通備考'+(n&&n.memo?'：'+n.memo:'を書く'),on:{click:function(){editDayNote(d);}}},n&&n.memo?'備':'＋');})(), holidayName(d, ss()) ? h('span', { class: 'holiday-mark', 'aria-label': holidayName(d, ss()) }, '祝') : null); }), h('th', { scope: 'col' }, '勤務'), h('th', { scope: 'col' }, '夜勤'), h('th', { scope: 'col' }, '休み'));
     var body = staff.map(function (s) {
       var c = { w: 0, n: 0, o: 0 };
       var cells = days.map(function (d) {
@@ -354,7 +358,10 @@
         return h('td', { class: 'num' + (have < n ? ' short' : '') + (isWeekend(d) || holidayName(d, ss()) ? ' we' : ''), title: '必要 ' + n + '人' }, have < n ? have + '/' + n : String(have));
       }), h('td'), h('td'), h('td'));
     });
-    return h('div', { class: 'table-wrap shift-wrap', tabindex: '0', role: 'region', 'aria-label': A().ymLabel(m) + 'のシフト表' }, h('table', { class: 'shift-grid' }, h('thead', null, head), h('tbody', null, body), h('tfoot', null, foot)));
+    var grid = h('div', { class: 'table-wrap shift-wrap', tabindex: '0', role: 'region', 'aria-label': A().ymLabel(m) + 'のシフト表' }, h('table', { class: 'shift-grid' }, h('thead', null, head), h('tbody', null, body), h('tfoot', null, foot)));
+    if (forPrint) return grid;
+    var notes = days.map(function (d) { var n = dayNote(d); return n && n.memo ? h('li', null, h('button', { type: 'button', class: 'day-note-line', on: { click: function () { editDayNote(d); } } }, h('strong', null, Number(d.slice(8)) + '日（' + WD[wday(d)] + '）'), h('span', null, n.memo))) : null; }).filter(Boolean);
+    return h('div', null, grid, notes.length ? h('ul', { class: 'day-notes', 'aria-label': '日付ごとの備考' }, notes) : null);
   }
   function legend() { return h('p', { class: 'small muted shift-legend' }, typeList().map(function (t) { return t.code + '＝' + (t.name || '') + (t.start ? '（' + t.start + '〜' + t.end + '）' : '') + '　'; }), '休＝休み　有＝有給　明＝夜勤明け　＊＝本人の希望あり'); }
   function printAll(m) {
@@ -381,7 +388,7 @@
   }
   function yearView(y) {
     var types = typeList(), staff = staffList(), months = []; for (var i = 1; i <= 12; i++) months.push(y + '-' + C.pad(i));
-    var by = {}; St.rows('shiftPlan').forEach(function (r) { if (String(r.date).slice(0, 4) !== String(y)) return; var mm = r.date.slice(0, 7), t = types.filter(function (x) { return x.code === r.type; })[0]; if (!t) return; var o = ((by[r.code] = by[r.code] || {})[mm] = (by[r.code] || {})[mm] || { w: 0, n: 0 }); o.w++; if (t.night) o.n++; });
+    var by = Object.create(null); St.rows('shiftPlan').forEach(function (r) { if (String(r.date).slice(0, 4) !== String(y)) return; var mm = r.date.slice(0, 7), t = types.filter(function (x) { return x.code === r.type; })[0]; if (!t) return; var o = ((by[r.code] = by[r.code] || {})[mm] = (by[r.code] || {})[mm] || { w: 0, n: 0 }); o.w++; if (t.night) o.n++; });
     return h('div', { class: 'shift-year' }, U.miniTable(['職員'].concat(months.map(function (m) { return Number(m.slice(5)) + '月'; }), ['合計']), staff.map(function (s) {
       var tot = 0; return [s.code].concat(months.map(function (m) { var o = (by[s.code] || {})[m]; if (!o) return '—'; tot += o.w; return o.w + (o.n ? '（夜' + o.n + '）' : ''); }), [tot]);
     })));
@@ -448,7 +455,7 @@
       U.card('作るときの決まり', null, h('p', { class: 'small muted holiday-note' }, holidayLabel(m, ss())), A().form([
         F('連続勤務の上限（日）', S('mod.shift.maxConsecutive', 'number', { min: 2 }), '明けも勤務として数えます'),
         F('明けの翌日はなるべく休み', S('mod.shift.restAfterAke', 'check')), F('遅番の翌日に早番を入れない', S('mod.shift.avoidLateEarly', 'check')),
-        F('定休日の曜日（例：火）', S('mod.shift.closedDays', 'text'), '日別の必要人数を指定した日はそちらを優先します'), F('祝日の扱い', S('mod.shift.holidayMode', 'select', { options: [['weekday', '従来どおり（曜日の必要人数）'], ['weekend', '土日と同じ必要人数'], ['closed', '休業日にする']], render: true }), '保存済みシフトは変わりません。次に作る案から反映します'), F('追加する休日', S('mod.shift.holidayDates', 'textarea', { render: true }), '例：2028-01-01。日付を改行かカンマで区切ります'), F('印刷に出す事業所・店名', S('mod.shift.place', 'text'))]),
+        F('定休日の曜日（例：火）', S('mod.shift.closedDays', 'text'), '日別の必要人数を指定した日はそちらを優先します'), F('祝日の扱い', S('mod.shift.holidayMode', 'select', { options: [['weekday', '従来どおり（曜日の必要人数）'], ['weekend', '土日と同じ必要人数'], ['closed', '休業日にする']], render: true }), '保存済みシフトは変わりません。次に作る案から反映します'), F('追加する休日', S('mod.shift.holidayDates', 'textarea', { render: true }), '例：2029-01-01。日付を改行かカンマで区切ります'), F('印刷に出す事業所・店名', S('mod.shift.place', 'text'))]),
         h('p', { class: 'small muted' }, '本人の休み希望・決まった休み・固定したマスが最優先です。足りない日は無理に埋めず、表の下の赤い数字で知らせます。労働時間や休日の法令の確認は、就業規則と専門家に。')),
       U.card('年・月ごとの一覧', null, h('label', { class: 'month-pick' }, '年 ', (function () { var sel = h('select', { 'aria-label': '年を選ぶ', on: { change: function (e) { A().ui.shiftYear = e.target.value; A().render(); } } }); var cy = new Date().getFullYear(); for (var i = cy - 2; i <= cy + 1; i++) sel.appendChild(h('option', { value: String(i), selected: String(i) === String(y) }, i + '年')); return sel; })()),
         live(function () { return staffList().length ? yearView(y) : U.empty(); }), h('p', { class: 'small muted' }, '数字は勤務した日数（夜＝夜勤の回数）。月を選ぶと上のシフト表が切り替わります。'),
@@ -472,5 +479,5 @@
     }))];
   }
   KD.shift = { generate: generate, evaluatePairs:evaluatePairs,validatePairs:pairRules,staffViolations:staffViolations,applyPlan:applyPlan, holidayName: holidayName, dayNeed: dayNeed, holidayYears: [2026, 2027] };
-  KD.mod({ id: 'shift', title: 'シフト', icon: '番', order: 66, collections: cols, sample: sample, view: view, home: home, defaults: { maxConsecutive: 5, restAfterAke: true, avoidLateEarly: true, closedDays: '', place: '', holidayMode: 'weekday', holidayDates: '', sampleMonth: '' } });
+  KD.mod({ id: 'shift', title: 'シフト', order: 66, collections: cols, sample: sample, view: view, home: home, defaults: { maxConsecutive: 5, restAfterAke: true, avoidLateEarly: true, closedDays: '', place: '', holidayMode: 'weekday', holidayDates: '', sampleMonth: '' } });
 })(this);
