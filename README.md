@@ -7,7 +7,7 @@
 </p>
 
 <p align="center">
-  <b><a href="https://gilvane6174.github.io/komorebi-desk/">サイトを開く</a></b> ｜ <a href="https://github.com/gilvane6174/komorebi-desk/releases/latest">まとめてダウンロード（12版）</a> ｜ <a href="https://gilvane6174.github.io/media/komorebi-desk.mp4">音ありの動画（1分18秒）</a>
+  <b><a href="https://gilvane6174.github.io/komorebi-desk/">サイトを開く</a></b> ｜ <a href="https://github.com/gilvane6174/komorebi-desk/releases/latest">まとめてダウンロード（12版）</a> ｜ <a href="https://gilvane6174.github.io/media/komorebi-desk.mp4">高画質・音ありで見る（1分18秒）</a>
 </p>
 
 体調・仕事・お金・お店・福祉・創作の記録を、1つのHTMLファイルで整理する無料のツールです。用途に合わせた12の版があり、私生活にも仕事にも使えます。登録も広告もありません。記録は、あなたの端末のブラウザの中だけに保存されます。
